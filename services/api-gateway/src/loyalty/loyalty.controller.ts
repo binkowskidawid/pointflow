@@ -1,9 +1,14 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query } from '@nestjs/common'
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Req } from '@nestjs/common'
 import { LoyaltyService } from './loyalty.service'
 import { firstValueFrom, Observable } from 'rxjs'
 import { CreateVisitDto } from '@pointflow/contracts'
 import type { Visit } from '@pointflow/types'
 import { Public } from '../auth/public.decorator'
+import type { Request } from 'express'
+
+type RequestWithUser = Request & {
+  user: { id: string; tenantId: string; role: string }
+}
 
 @Controller('loyalty')
 export class LoyaltyController {
@@ -11,21 +16,23 @@ export class LoyaltyController {
 
   @Post('visits')
   @HttpCode(HttpStatus.CREATED)
-  async create(@Body() dto: CreateVisitDto): Promise<Visit> {
-    return await firstValueFrom(this.loyaltyService.createVisit(dto))
+  async create(@Body() dto: CreateVisitDto, @Req() req: RequestWithUser): Promise<Visit> {
+    return await firstValueFrom(
+      this.loyaltyService.createVisit({ ...dto, tenantId: req.user.tenantId }),
+    )
   }
 
   @Get('visits')
-  async getAllVisits(@Query() query: { tenantId: string }): Promise<Visit[]> {
-    return await firstValueFrom(this.loyaltyService.getAllVisits(query.tenantId))
+  async getAllVisits(@Req() req: RequestWithUser): Promise<Visit[]> {
+    return await firstValueFrom(this.loyaltyService.getAllVisits(req.user.tenantId))
   }
 
   @Get('cards/:cardId/visits')
   async getVisitsByCardId(
     @Param('cardId') cardId: string,
-    @Query('tenantId') tenantId: string,
+    @Req() req: RequestWithUser,
   ): Promise<Visit[]> {
-    return await firstValueFrom(this.loyaltyService.getVisitsByCardId(cardId, tenantId))
+    return await firstValueFrom(this.loyaltyService.getVisitsByCardId(cardId, req.user.tenantId))
   }
 
   @Get('ping')

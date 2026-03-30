@@ -5,7 +5,7 @@
     "PORT",
     "DATABASE_URL",
     "NODE_ENV",
-    "CORS_ORIGIN",
+    "CORS_ORIGINS",
     "AUTH_HOST",
     "AUTH_PORT",
     "LOYALTY_ENGINE_HOST",

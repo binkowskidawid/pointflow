@@ -13,7 +13,7 @@ async function bootstrap() {
   app.connectMicroservice<MicroserviceOptions>({
     transport: Transport.TCP,
     options: {
-      host: process.env.LOYALTY_ENGINE_HOST || '0.0.0.0',
+      host: process.env.LOYALTY_ENGINE_HOST || '127.0.0.1',
       port: port,
     },
   })

@@ -9,7 +9,7 @@ export class CardsVisitsController {
   constructor(private readonly visitsService: VisitsService) {}
 
   @MessagePattern(LOYALTY_MESSAGES.VISIT.GET_BY_CARD)
-  async getVisits(@Payload() data: { cardId: string; tenantId?: string }): Promise<Visit[]> {
+  async getVisits(@Payload() data: { cardId: string; tenantId: string }): Promise<Visit[]> {
     return this.visitsService.getByCardId(data)
   }
 }

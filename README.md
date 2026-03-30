@@ -24,6 +24,7 @@ PointFlow is a free, open-source, self-hostable loyalty platform for small and m
 - 📊 **Analytics Dashboard** — visit history, point balances, and tier distribution
 - 👤 **Customer Portal** — self-service portal for customers to track their rewards
 - 🔐 **JWT Auth** — stateless authentication with per-tenant isolation and role-based staff access
+- 🛡️ **Security Hardened** — OWASP Top 10 audit complete: Helmet, rate limiting, account lockout, structured audit logging, cryptographic card code generation
 - 🐘 **Event-Driven Core** — built on Apache Kafka 4.2 KRaft (no Zookeeper!)
 - 🚀 **Self-hosted** — single `docker compose up` to run the entire stack
 
@@ -181,6 +182,7 @@ pnpm run dev
 - [x] **Stage 2** — Auth Service (Registration Flow & Validation)
 - [x] **Stage 2** — Auth Service (Login & JWT Tokens + Frontend Auth Flow)
 - [x] **Stage 2** — Auth Service (RBAC + tenant-aware dashboard flows)
+- [x] **Stage 2** — Security hardening (OWASP Top 10 audit, Phases 1–4 complete)
 - [ ] **Stage 3** — Analytics Service + Customer Portal
 - [ ] **Stage 3** — v1.0.0 release with `quickstart.sh`
 - [ ] **Stage 4** — WebSockets real-time dashboard

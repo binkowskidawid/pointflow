@@ -50,7 +50,7 @@ function parseCookie(headerValue: string | undefined, cookieName: string): strin
 function buildRefreshCookieOptions(maxAgeMs: number) {
   return {
     httpOnly: true,
-    sameSite: 'lax' as const,
+    sameSite: 'strict' as const,
     secure: process.env.NODE_ENV === 'production',
     path: REFRESH_COOKIE_PATH,
     maxAge: maxAgeMs,
@@ -60,7 +60,7 @@ function buildRefreshCookieOptions(maxAgeMs: number) {
 function buildRefreshCookieClearOptions() {
   return {
     httpOnly: true,
-    sameSite: 'lax' as const,
+    sameSite: 'strict' as const,
     secure: process.env.NODE_ENV === 'production',
     path: REFRESH_COOKIE_PATH,
   }

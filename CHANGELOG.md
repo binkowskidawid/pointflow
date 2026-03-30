@@ -9,6 +9,29 @@ PointFlow adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Security
+
+- **[CRITICAL] Removed `passwordHash`, `twoFactorSecret`, `twoFactorEnabled` from `UserCreatedEvent`** — sensitive fields no longer published to Kafka or stored in downstream service databases (`loyalty-engine`, `notifications`); services use a `PASSWORD_HASH_PLACEHOLDER` sentinel for required NOT NULL columns
+- **[CRITICAL] Fixed IDOR in loyalty endpoints** — `tenantId` extracted exclusively from JWT payload; request-supplied tenant values ignored entirely
+- **[HIGH] Replaced `Math.random()` with `crypto.randomBytes()`** in `generateLoyaltyCardCode` — cryptographically secure RNG for all loyalty card codes
+- **[HIGH] Increased bcrypt cost factor from 10 to 12** — raises offline brute-force cost ~4x with negligible UX impact
+- **[HIGH] Removed PII from JWT access token payload** — `email` and `name` no longer embedded; payload is `{ sub, role, tenantId }` only
+- **[HIGH] Added global rate limiting** — `@nestjs/throttler` enforces 100 req/min per IP across all API Gateway routes
+- **[HIGH] Added Redis-backed account lockout** — 5 consecutive login failures trigger a 1-hour block per `userId`; counter resets on successful login
+- **[HIGH] Changed `SameSite` cookie attribute to `strict`** — refresh token cookie no longer sent on cross-site navigations
+- **[HIGH] Synced frontend password validation with backend** — Zod schema updated to `min(12)` + uppercase, lowercase, digit, and special character requirements; `<FormDescription>` added to communicate requirements to users
+- **[MEDIUM] Added Helmet middleware** to API Gateway — enforces `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `HSTS`, and `Referrer-Policy`
+- **[MEDIUM] Added security headers** to Next.js via `next.config.ts` — CSP, X-Frame-Options, HSTS, X-Content-Type-Options, Referrer-Policy, Permissions-Policy
+- **[MEDIUM] Added Pino log redaction** — `password`, `passwordHash`, `token`, `refreshToken`, `secret`, `twoFactorSecret` masked as `[REDACTED]` before any log output
+- **[MEDIUM] Added structured security audit logging** — `LOGIN_SUCCESS`, `LOGIN_FAILED` (reason in log only, never in response), `TOKEN_REFRESH`, `TOKEN_REFRESH_FAILED`, `LOGOUT` emitted as Pino JSON events with `userId` and `tenantId`
+- **[MEDIUM] CORS multi-origin whitelist** — origin callback with reject-by-default replaces single `CORS_ORIGIN` string; configured via `CORS_ORIGINS` env var (comma-separated list)
+- **[MEDIUM] Server-side cookie forwarding** — `api-server.ts` forwards the `Cookie` header on SSR fetch calls via `next/headers`, enabling authenticated Server Component requests
+- **[LOW] TCP microservices bind to `127.0.0.1`** — `auth` and `loyalty-engine` TCP transports no longer listen on all network interfaces; overridable via env for container deployments
+- **[LOW] Fixed user enumeration vulnerability** — `login` returns identical `"Invalid credentials"` for both unknown-user and wrong-password cases; internal reason preserved in audit log only
+- **[LOW] Fixed `getApiErrorMessage` array handling** — `extractSafeMessage()` processes `string[]` from NestJS `ValidationPipe`; `SAFE_MESSAGE_PATTERN` extended to allow `-`, `:`, `;`
+- **[LOW] Fixed `ReactQueryDevtools` leaking into production bundle** — replaced bare `import()` with `React.lazy()` + `<Suspense>`; renders as `() => null` outside `development` environment
+- **Verified `.env` files absent from git history** — `git log --all -- "*.env"` confirms no sensitive env files were ever committed
+
 ### Added
 
 - Monorepo foundation with Turborepo 2.8.12 and pnpm 10.x
