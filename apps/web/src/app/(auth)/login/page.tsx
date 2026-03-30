@@ -77,9 +77,7 @@ export default function LoginPage() {
     <Card className="border-zinc-800 bg-zinc-900/80 shadow-2xl shadow-black/20 backdrop-blur">
       <CardHeader className="space-y-2 text-center">
         <CardTitle className="text-2xl">Sign in to PointFlow</CardTitle>
-        <CardDescription>
-          Refresh token lives in an HttpOnly cookie, access token stays in memory only.
-        </CardDescription>
+        <CardDescription>Enter your credentials to access the dashboard.</CardDescription>
       </CardHeader>
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)}>

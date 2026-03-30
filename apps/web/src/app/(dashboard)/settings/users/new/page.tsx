@@ -59,7 +59,13 @@ const createStaffSchema = z
         (val) => val.length === 0 || val.length === 9,
         'Phone number must be exactly 9 digits',
       ),
-    password: z.string().min(8, 'Password must be at least 8 characters'),
+    password: z
+      .string()
+      .min(12, 'Password must be at least 12 characters')
+      .regex(/[A-Z]/, 'Must contain at least one uppercase letter')
+      .regex(/[a-z]/, 'Must contain at least one lowercase letter')
+      .regex(/\d/, 'Must contain at least one digit')
+      .regex(/[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/, 'Must contain at least one special character'),
     confirmPassword: z.string(),
     role: z.enum([UserRole.RECEPTIONIST, UserRole.MANAGER, UserRole.OWNER] as [
       UserRole.RECEPTIONIST,
@@ -228,6 +234,9 @@ export default function NewStaffUserPage() {
                           {...field}
                         />
                       </FormControl>
+                      <FormDescription className="text-[10px] leading-tight">
+                        Min. 12 characters, uppercase, lowercase, digit and special character.
+                      </FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}

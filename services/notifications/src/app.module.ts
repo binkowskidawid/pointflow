@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common'
-import { ConfigModule } from '@nestjs/config'
+import { ConfigModule, ConfigService } from '@nestjs/config'
 import { LoggerModule } from 'nestjs-pino'
 import { MailerModule } from '@nestjs-modules/mailer'
 import { DatabaseModule } from './database/database.module'
@@ -31,16 +31,29 @@ import { NotificationsModule } from './notifications/notifications.module'
             : undefined,
       },
     }),
-    MailerModule.forRoot({
-      transport: {
-        host: 'localhost',
-        port: 1025,
-        ignoreTLS: true,
-        secure: false,
-      },
-      defaults: {
-        from: '"PointFlow" <no-reply@pointflow.pl>',
-      },
+    MailerModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        transport: {
+          host: config.get<string>('SMTP_HOST', 'localhost'),
+          port: config.get<number>('SMTP_PORT', 1025),
+          // In production, TLS should be enabled via SMTP_SECURE=true
+          ignoreTLS: config.get<string>('NODE_ENV') !== 'production',
+          secure: config.get<string>('SMTP_SECURE', 'false') === 'true',
+          ...(config.get<string>('SMTP_USER')
+            ? {
+                auth: {
+                  user: config.get<string>('SMTP_USER'),
+                  pass: config.get<string>('SMTP_PASS'),
+                },
+              }
+            : {}),
+        },
+        defaults: {
+          from: '"PointFlow" <no-reply@pointflow.pl>',
+        },
+      }),
     }),
   ],
 })

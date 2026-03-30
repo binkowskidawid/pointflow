@@ -7,6 +7,7 @@ import {
   IsString,
   IsUUID,
   Length,
+  Matches,
   MinLength,
 } from 'class-validator'
 import { UserRole } from '../enums/user-role.enum'
@@ -33,7 +34,11 @@ export class CreateUserDto {
   email!: string
 
   @IsString()
-  @MinLength(8, { message: 'Password must be at least 8 characters long' })
+  @MinLength(12, { message: 'Password must be at least 12 characters long' })
+  @Matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?])/, {
+    message:
+      'Password must contain at least one uppercase letter, one lowercase letter, one digit, and one special character',
+  })
   password!: string
 
   @IsNumberString({}, { message: 'Phone number must contain only digits' })

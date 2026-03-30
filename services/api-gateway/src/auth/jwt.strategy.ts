@@ -17,13 +17,15 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     })
   }
 
-  validate(payload: { sub: string; email: string; tenantId: string; role: string; name?: string }) {
+  validate(payload: { sub: string; tenantId: string; role: string }) {
+    if (!payload.sub || !payload.tenantId || !payload.role) {
+      return null
+    }
+
     return {
       id: payload.sub,
-      email: payload.email,
       tenantId: payload.tenantId,
       role: payload.role,
-      name: payload.name || '',
     }
   }
 }

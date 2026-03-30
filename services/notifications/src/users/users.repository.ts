@@ -4,13 +4,16 @@ import { eq } from 'drizzle-orm'
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import type * as schema from '@pointflow/drizzle-schemas'
 import { InjectDatabase } from '../database/database.decorator'
-import { User } from '@pointflow/types'
+import { UserCreatedEvent } from '@pointflow/contracts'
+
+// Sentinel value that will never match a bcrypt hash — auth service owns the real hash
+const PASSWORD_HASH_PLACEHOLDER = '!NO_AUTH_HASH'
 
 @Injectable()
 export class UsersRepository {
   constructor(@InjectDatabase() private readonly db: PostgresJsDatabase<typeof schema>) {}
 
-  async upsert(data: User) {
+  async upsert(data: UserCreatedEvent & { updatedAt?: Date }) {
     const results = await this.db
       .insert(users)
       .values({
@@ -20,9 +23,7 @@ export class UsersRepository {
         name: data.name || data.email.split('@')[0] || 'Anonymous',
         tenantId: data.tenantId,
         role: data.role,
-        passwordHash: data.passwordHash,
-        twoFactorSecret: data.twoFactorSecret,
-        twoFactorEnabled: data.twoFactorEnabled,
+        passwordHash: PASSWORD_HASH_PLACEHOLDER,
         createdAt: new Date(),
         updatedAt: new Date(),
       })
@@ -33,9 +34,6 @@ export class UsersRepository {
           phoneNumber: data.phoneNumber,
           name: data.name || data.email.split('@')[0] || 'Anonymous',
           role: data.role,
-          passwordHash: data.passwordHash,
-          twoFactorSecret: data.twoFactorSecret,
-          twoFactorEnabled: data.twoFactorEnabled,
           updatedAt: new Date(),
         },
       })

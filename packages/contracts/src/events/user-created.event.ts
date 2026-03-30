@@ -7,7 +7,4 @@ export interface UserCreatedEvent {
   phoneNumber?: string
   tenantId: string
   role: UserRole
-  passwordHash: string
-  twoFactorSecret?: string
-  twoFactorEnabled?: boolean
 }

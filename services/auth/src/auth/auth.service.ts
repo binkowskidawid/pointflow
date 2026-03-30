@@ -24,10 +24,8 @@ import { TokenRepository } from '../token/token.repository'
 
 type SessionPayload = {
   sub: string
-  email: string
   role: string
   tenantId: string
-  name?: string | null
 }
 
 type RefreshTokenPayload = {
@@ -61,7 +59,7 @@ export class AuthService {
       throw new ConflictException('User with this email already exists in this tenant')
     }
 
-    const hash = await bcrypt.hash(data.password, 10)
+    const hash = await bcrypt.hash(data.password, 12)
 
     const assignedRole = this.resolveStaffRole(data.role)
 
@@ -91,19 +89,49 @@ export class AuthService {
 
   async login(data: LoginDto): Promise<LoginResponseDto> {
     const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.identifier)
-    const identifier = isEmail ? data.identifier : data.identifier.replace(/\D/g, '').slice(-9)
+    let identifier: string
+
+    if (isEmail) {
+      identifier = data.identifier
+    } else {
+      // Sanitise phone: extract digits only, enforce exactly 9 digits
+      const digits = data.identifier.replace(/\D/g, '')
+      if (digits.length < 9) throw new UnauthorizedException('Invalid credentials')
+      identifier = digits.slice(-9)
+    }
 
     const user = await this.authRepository.findByIdentifier({
       identifier,
       tenantId: data.tenantId,
     })
 
-    if (!user) throw new UnauthorizedException('Invalid credentials')
+    if (!user) {
+      this.logger.warn(
+        { event: 'LOGIN_FAILED', reason: 'user_not_found', tenantId: data.tenantId },
+        'Login failed: user not found',
+      )
+      throw new UnauthorizedException('Invalid credentials')
+    }
 
     const isPasswordValid = await bcrypt.compare(data.password, user.passwordHash)
 
-    if (!isPasswordValid) throw new UnauthorizedException('Invalid credentials')
+    if (!isPasswordValid) {
+      this.logger.warn(
+        {
+          event: 'LOGIN_FAILED',
+          reason: 'invalid_password',
+          userId: user.id,
+          tenantId: data.tenantId,
+        },
+        'Login failed: invalid password',
+      )
+      throw new UnauthorizedException('Invalid credentials')
+    }
 
+    this.logger.log(
+      { event: 'LOGIN_SUCCESS', userId: user.id, tenantId: data.tenantId },
+      'Login successful',
+    )
     return await this.createSession(user)
   }
 
@@ -112,15 +140,20 @@ export class AuthService {
     const user = await this.authRepository.findById(payload.sub)
 
     if (!user) {
-      throw new UnauthorizedException('Invalid refresh token')
+      throw new UnauthorizedException('Invalid refresh token - user not found')
     }
 
     const wasValid = await this.tokenRepository.getAndDelete(user.id, refreshToken)
 
     if (!wasValid) {
+      this.logger.warn(
+        { event: 'TOKEN_REFRESH_FAILED', reason: 'revoked', userId: user.id },
+        'Refresh token revoked',
+      )
       throw new UnauthorizedException('Refresh token has been revoked')
     }
 
+    this.logger.log({ event: 'TOKEN_REFRESH', userId: user.id }, 'Token refreshed')
     return await this.createSession(user)
   }
 
@@ -128,6 +161,7 @@ export class AuthService {
     try {
       const payload = this.verifyRefreshToken(refreshToken)
       await this.tokenRepository.delete(payload.sub, refreshToken)
+      this.logger.log({ event: 'LOGOUT', userId: payload.sub }, 'User logged out')
     } catch {
       // Invalid/expired token — logout is best-effort, silently discard
     }
@@ -153,10 +187,8 @@ export class AuthService {
   private createSessionPayload(user: User): SessionPayload {
     return {
       sub: user.id,
-      email: user.email,
       role: user.role,
       tenantId: user.tenantId,
-      name: user.name,
     }
   }
 

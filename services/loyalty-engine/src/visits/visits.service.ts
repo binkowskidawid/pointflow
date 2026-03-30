@@ -70,7 +70,7 @@ export class VisitsService {
     return this.visitsRepository.findAll({ tenantId })
   }
 
-  async getByCardId(data: { cardId: string; tenantId?: string }): Promise<Visit[]> {
+  async getByCardId(data: { cardId: string; tenantId: string }): Promise<Visit[]> {
     const { cardId, tenantId } = data
 
     if (!cardId) {
@@ -79,7 +79,7 @@ export class VisitsService {
 
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cardId)
 
-    if (!isUuid && tenantId) {
+    if (!isUuid) {
       const card = await this.cardsService.resolveCard(cardId, tenantId)
       return this.visitsRepository.findByCardId({ cardId: card.id })
     }

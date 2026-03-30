@@ -50,9 +50,6 @@ export class NotificationsController {
       phoneNumber: data.phoneNumber,
       tenantId: data.tenantId,
       role: data.role,
-      passwordHash: data.passwordHash,
-      twoFactorSecret: data.twoFactorSecret,
-      twoFactorEnabled: data.twoFactorEnabled,
       updatedAt: new Date(),
     })
 

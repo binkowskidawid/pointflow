@@ -1,11 +1,13 @@
 services:
+  # TODO [PRODUCTION]: Use --certs-dir with TLS certificates instead of --insecure
+  # TODO [PRODUCTION]: Set a password for pointflow_user and use SSL connections
   cockroachdb:
     image: cockroachdb/cockroach:v25.2.13
     container_name: pointflow-db
     command: start-single-node --insecure --advertise-addr=cockroachdb
     ports:
       - "26257:26257" # SQL wire protocol (PostgreSQL compatible)
-      - "8080:8080" # CockroachDB Admin UI
+      - "127.0.0.1:8080:8080" # CockroachDB Admin UI — bind to localhost only
     volumes:
       - cockroach-data:/cockroach/cockroach-data
     healthcheck:
@@ -34,6 +36,7 @@ services:
           GRANT ALL ON DATABASE pf_auth TO pointflow_user;
         "
 
+  # TODO [PRODUCTION]: Use SASL_SSL for Kafka listeners
   kafka:
     image: apache/kafka:4.2.0
     container_name: pointflow-kafka
@@ -67,11 +70,13 @@ services:
       retries: 5
       start_period: 20s
 
+  # TODO [PRODUCTION]: Add authentication to kafka-ui or remove in production
+  # TODO [PRODUCTION]: Add authentication to kafka-ui or remove in production
   kafka-ui:
     image: provectuslabs/kafka-ui:latest
     container_name: pointflow-kafka-ui
     ports:
-      - "8090:8080"
+      - "127.0.0.1:8090:8080"
     environment:
       KAFKA_CLUSTERS_0_NAME: pointflow-local
       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
@@ -84,14 +89,15 @@ services:
     container_name: pointflow-mailhog
     platform: linux/amd64
     ports:
-      - "1025:1025"
-      - "8025:8025"
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
 
+  # TODO [PRODUCTION]: Set a password with --requirepass and use REDIS_PASSWORD env var
   redis:
     image: redis:8.6-alpine
     container_name: pointflow-redis
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s

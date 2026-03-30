@@ -20,7 +20,9 @@ import Redis from 'ioredis'
           throw new Error(`REDIS_PORT must be a positive integer, got "${portRaw}"`)
         }
 
-        return new Redis({ host, port })
+        const password = configService.get<string>('REDIS_PASSWORD')
+
+        return new Redis({ host, port, ...(password ? { password } : {}) })
       },
     },
   ],
