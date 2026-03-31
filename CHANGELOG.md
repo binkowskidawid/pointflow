@@ -14,7 +14,7 @@ PointFlow adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **[CRITICAL] Removed `passwordHash`, `twoFactorSecret`, `twoFactorEnabled` from `UserCreatedEvent`** — sensitive fields no longer published to Kafka or stored in downstream service databases (`loyalty-engine`, `notifications`); services use a `PASSWORD_HASH_PLACEHOLDER` sentinel for required NOT NULL columns
 - **[CRITICAL] Fixed IDOR in loyalty endpoints** — `tenantId` extracted exclusively from JWT payload; request-supplied tenant values ignored entirely
 - **[HIGH] Replaced `Math.random()` with `crypto.randomBytes()`** in `generateLoyaltyCardCode` — cryptographically secure RNG for all loyalty card codes
-- **[HIGH] Increased bcrypt cost factor from 10 to 12** — raises offline brute-force cost ~4x with negligible UX impact
+- **[HIGH] Replaced bcrypt with Argon2id** — stronger password hashing for auth and seed flows with modern password hashing defaults
 - **[HIGH] Removed PII from JWT access token payload** — `email` and `name` no longer embedded; payload is `{ sub, role, tenantId }` only
 - **[HIGH] Added global rate limiting** — `@nestjs/throttler` enforces 100 req/min per IP across all API Gateway routes
 - **[HIGH] Added Redis-backed account lockout** — 5 consecutive login failures trigger a 1-hour block per `userId`; counter resets on successful login
@@ -81,12 +81,12 @@ PointFlow adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Auth Service**: Implemented the core Identity Provider service (`auth`) in NestJS 11 with hybrid TCP/Kafka communication.
 - **Identity Schema**: Updated `users` table with `passwordHash`, `role`, and `tenantId` (Multi-tenant scoped unique email).
 - **DTO Validation**: Converted all shared contracts (`CreateUserDto`, `CreateVisitDto`, `CreateLoyaltyCardDto`) to classes with `class-validator` decorators.
-- **Secure Password Hashing**: Integrated `bcrypt` in `AuthService` for one-way password encryption before persistence.
+- **Secure Password Hashing**: Integrated `Argon2id` in `AuthService` for one-way password hashing before persistence.
 - **Gateway Auth Integration**: Connected `api-gateway` to `auth` service via TCP and exposed `/api/v1/auth/register` and `/api/v1/auth/ping` endpoints.
 - **Frontend Auth Client**: Added `authApi` and `API_ROUTES.AUTH` constants to `apps/web` for frontend-to-backend authentication flow.
 - **Global DB Scripts**: Updated `db-migrate-all` and `db-seed-all` to include the new `pf_auth` database.
 - **Notifications Data Isolation**: Implemented a standalone user repository within `notifications` reacting to `USER_CREATED` to hold contact profiles securely for email dispatches.
-- **JWT Login Flow**: Implemented complete `/auth/login` endpoint in `auth` service — validates credentials with `bcrypt`, issues short-lived access token (15m) and long-lived refresh token (7d) signed with separate secrets (`JWT_SECRET` / `JWT_REFRESH_SECRET`).
+- **JWT Login Flow**: Implemented complete `/auth/login` endpoint in `auth` service — validates credentials with `Argon2id`, issues short-lived access token (15m) and long-lived refresh token (7d) signed with separate secrets (`JWT_SECRET` / `JWT_REFRESH_SECRET`).
 - **Redis Token Repository**: `TokenRepository` in `auth` service stores refresh tokens as `refresh_token:{userId}:{sha256(token)}` with 7-day TTL. Supports token existence check, rotation, and explicit revocation on logout.
 - **Token Rotation**: On each `POST /auth/refresh`, the old refresh token is deleted from Redis and a new pair issued — prevents replay attacks.
 - **HttpOnly Refresh Cookie**: Refresh token delivered exclusively via `Set-Cookie` with `HttpOnly`, `SameSite: lax`, `Path: /api/v1/auth`. `Secure` flag enabled in production. Never accessible from JavaScript.

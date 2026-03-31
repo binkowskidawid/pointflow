@@ -19,6 +19,9 @@
     "test": "vitest run --passWithNoTests",
     "test:watch": "vitest"
   },
+  "dependencies": {
+    "argon2": "^0.44.0"
+  },
   "devDependencies": {
     "@pointflow/typescript-config": "workspace:*",
     "typescript": "^5.9.3",

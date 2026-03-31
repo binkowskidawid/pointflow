@@ -17,8 +17,8 @@ import {
   LoginResponseDto,
   UserRole,
 } from '@pointflow/contracts'
+import { hashPassword, verifyPasswordHash } from '@pointflow/utils'
 import type { User } from '@pointflow/types'
-import * as bcrypt from 'bcrypt'
 import { JwtService } from '@nestjs/jwt'
 import { TokenRepository } from '../token/token.repository'
 
@@ -59,7 +59,7 @@ export class AuthService {
       throw new ConflictException('User with this email already exists in this tenant')
     }
 
-    const hash = await bcrypt.hash(data.password, 12)
+    const hash = await hashPassword(data.password)
 
     const assignedRole = this.resolveStaffRole(data.role)
 
@@ -113,7 +113,7 @@ export class AuthService {
       throw new UnauthorizedException('Invalid credentials')
     }
 
-    const isPasswordValid = await bcrypt.compare(data.password, user.passwordHash)
+    const isPasswordValid = await verifyPasswordHash(user.passwordHash, data.password)
 
     if (!isPasswordValid) {
       this.logger.warn(

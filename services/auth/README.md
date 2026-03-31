@@ -9,13 +9,13 @@
 
 ## 🚀 Overview
 
-The Auth Service is the central identity provider for PointFlow. It manages user accounts, performs secure password validation (bcrypt), and issues signed JWT tokens. It operates in a hybrid mode: responding synchronously to API Gateway requests via TCP and emitting domain events to Kafka when users are registered or updated.
+The Auth Service is the central identity provider for PointFlow. It manages user accounts, validates passwords through the shared Argon2id helper in `@pointflow/utils`, and issues signed JWT tokens. It operates in a hybrid mode: responding synchronously to API Gateway requests via TCP and emitting domain events to Kafka when users are registered or updated.
 
 ## ✨ Key Responsibilities
 
 - **Identity Provider**: Acts as the single source of truth for user accounts across all tenants.
 - **JWT Issuance**: Generates stateless JSON Web Tokens for authenticated requests.
-- **Password Security**: Handles robust password hashing using `bcrypt`.
+- **Password Security**: Handles robust password hashing through the shared Argon2id helper from `@pointflow/utils`.
 - **Multi-tenancy**: Ensures strict user isolation per `tenantId` (the same email can exist in different tenants).
 - **Event Producer**: Emits `user.created` events to Kafka to synchronize other services (Read Models).
 
@@ -23,7 +23,7 @@ The Auth Service is the central identity provider for PointFlow. It manages user
 
 - **Framework**: NestJS 11 Microservices (Hybrid: TCP + Kafka)
 - **Authentication**: Passport.js + JWT
-- **Security**: `bcrypt` for hashing
+- **Security**: `@pointflow/utils` shared Argon2id helper
 - **Database**: CockroachDB v25.2.x (Dedicated `pf_auth` database)
 - **ORM**: Drizzle ORM `0.45.x` with Postgres.js driver
 - **Logging**: Pino (`nestjs-pino`)
@@ -31,6 +31,8 @@ The Auth Service is the central identity provider for PointFlow. It manages user
 ## 🏗️ Development
 
 The Auth Service listens on TCP for internal service communication and connects to Kafka for event broadcasting.
+
+Password hashing is centralised in `packages/utils/src/hashPassword.ts`, so the auth flow and database seed use the same Argon2id parameters.
 
 ### 1. Configuration
 
