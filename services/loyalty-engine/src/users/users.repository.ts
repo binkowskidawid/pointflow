@@ -6,7 +6,7 @@ import type * as schema from '@pointflow/drizzle-schemas'
 import { InjectDatabase } from '../database/database.decorator'
 import { UserCreatedEvent } from '@pointflow/contracts'
 
-// Sentinel value that will never match a bcrypt hash — auth service owns the real hash
+// Sentinel value that will never match a real password hash — auth service owns the credential
 const PASSWORD_HASH_PLACEHOLDER = '!NO_AUTH_HASH'
 
 @Injectable()

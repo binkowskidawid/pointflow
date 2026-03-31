@@ -5,8 +5,7 @@ import postgres from 'postgres'
 import { loyaltyCards, visits, users, tenants, loyaltySettings, customers } from './index'
 import { CardTier, UserRole } from '@pointflow/contracts'
 import { randomUUID } from 'crypto'
-import { generateLoyaltyCardCode } from '@pointflow/utils'
-import * as bcrypt from 'bcrypt'
+import { generateLoyaltyCardCode, hashPassword } from '@pointflow/utils'
 
 // ─── Fixed IDs for reproducible local dev ────────────────────────────────────
 
@@ -89,7 +88,7 @@ async function seed() {
     { id: TENANT_ID_2, name: 'Coffee Hub', slug: 'coffee-hub' },
   ])
 
-  const hashedPassword = await bcrypt.hash('password123', 10)
+  const hashedPassword = await hashPassword('password123')
 
   // ── Staff users (no CUSTOMER role here) ──────────────────────────────────
   await db.insert(users).values([
