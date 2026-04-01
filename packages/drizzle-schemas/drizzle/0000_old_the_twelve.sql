@@ -18,6 +18,7 @@ CREATE TABLE "loyalty_cards" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"customer_id" uuid NOT NULL,
 	"tenant_id" uuid NOT NULL,
+	"created_by" uuid NOT NULL,
 	"code" varchar(20) NOT NULL,
 	"points_balance" integer DEFAULT 0 NOT NULL,
 	"tier" varchar(20) DEFAULT 'BRONZE' NOT NULL,

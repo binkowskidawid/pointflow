@@ -150,6 +150,7 @@ async function seed() {
         tenantId: TENANT_ID_1,
         tier: CardTier.BRONZE,
         pointsBalance: 150,
+        createdBy: OWNER_ID_T1,
       },
       {
         customerId: CUSTOMER_ID_2,
@@ -157,6 +158,7 @@ async function seed() {
         tenantId: TENANT_ID_1,
         tier: CardTier.BRONZE,
         pointsBalance: 80,
+        createdBy: RECEPTIONIST_ID_T1,
       },
       {
         customerId: CUSTOMER_ID_3,
@@ -164,6 +166,7 @@ async function seed() {
         tenantId: TENANT_ID_2,
         tier: CardTier.BRONZE,
         pointsBalance: 320,
+        createdBy: OWNER_ID_T2,
       },
     ])
     .returning({ id: loyaltyCards.id, code: loyaltyCards.code })

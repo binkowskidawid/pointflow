@@ -12,6 +12,11 @@ export const navItems = [
     icon: CreditCard,
   },
   {
+    label: 'Register Card',
+    href: '/cards/new',
+    icon: PlusCircle,
+  },
+  {
     label: 'Register Visit',
     href: '/visits/new',
     icon: PlusCircle,
