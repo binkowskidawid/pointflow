@@ -34,6 +34,11 @@ PointFlow adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **`react-hook-form` + `zod` integration** — Refactored all dashboard forms (Card Registration, Visit Logging, Staff Creation) to use standardized schema-based validation and state management.
+- **Tailwind CSS 4.0 `@theme` compatibility** — Manually defined Shadcn UI CSS variables (e.g., `--destructive`) in `globals.css` to fix invisible error messages in Tailwind 4 projects.
+- **Form UX Hardening** — Disabled native HTML5 validation via `noValidate` to allow Zod-driven error reporting under input fields.
+- **Improved Phone Input UX** — Switched phone fields to `inputMode="numeric"` and `type="text"` to ensure proper mobile keyboard behavior and clean Zod transformations.
+- **Real-time Dashboard Stats** — Migrated stat cards to use specialized `cardsApi` and `visitsApi` endpoints with proper error handling and loading states.
 - Monorepo foundation with Turborepo 2.8.12 and pnpm 10.x
 - Shared TypeScript configurations: `base`, `nextjs`, `nestjs`
 - Shared ESLint configuration (`@pointflow/eslint-config`)
