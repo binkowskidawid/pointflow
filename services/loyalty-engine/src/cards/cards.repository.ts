@@ -28,6 +28,21 @@ export class CardsRepository {
     return (card as unknown as LoyaltyCard) || null
   }
 
+  async findByCustomerId({
+    customerId,
+    tenantId,
+  }: {
+    customerId: string
+    tenantId: string
+  }): Promise<LoyaltyCard | null> {
+    const [card] = await this.db
+      .select()
+      .from(loyaltyCards)
+      .where(and(eq(loyaltyCards.customerId, customerId), eq(loyaltyCards.tenantId, tenantId)))
+
+    return (card as unknown as LoyaltyCard) || null
+  }
+
   async findByCode({
     code,
     tenantId,
@@ -43,7 +58,7 @@ export class CardsRepository {
     return (card as unknown as LoyaltyCard) || null
   }
 
-  async findByUserPhoneOrEmail({
+  async findByCustomerPhoneOrEmail({
     phoneOrEmail,
     tenantId,
   }: {

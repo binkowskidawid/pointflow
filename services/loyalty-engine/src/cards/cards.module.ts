@@ -4,11 +4,15 @@ import { ClientsModule, Transport } from '@nestjs/microservices'
 import { CardsService } from './cards.service'
 import { CardsRepository } from './cards.repository'
 import { CardsController } from './cards.controller'
+import { UsersModule } from '../users/users.module'
+import { CustomersModule } from '../customers/customers.module'
 import { ConfigModule, ConfigService } from '@nestjs/config'
 
 @Module({
   imports: [
     DatabaseModule,
+    UsersModule,
+    CustomersModule,
     ClientsModule.registerAsync([
       {
         name: 'KAFKA_SERVICE',

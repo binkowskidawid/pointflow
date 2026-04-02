@@ -4,18 +4,69 @@ import type { LoyaltyCard } from '@pointflow/types'
 import { randomUUID } from 'crypto'
 import { CardsRepository } from './cards.repository'
 import { generateLoyaltyCardCode } from '@pointflow/utils'
+import { UsersRepository } from 'src/users/users.repository'
+import { CustomersRepository } from 'src/customers/customers.repository'
+
+export type CreateCardCommand = CreateLoyaltyCardDto & {
+  tenantId: string
+  createdBy: string
+}
 
 @Injectable()
 export class CardsService {
-  constructor(private readonly cardsRepository: CardsRepository) {}
+  constructor(
+    private readonly cardsRepository: CardsRepository,
+    private readonly usersRepository: UsersRepository,
+    private readonly customersRepository: CustomersRepository,
+  ) {}
 
-  async createCard(dto: CreateLoyaltyCardDto): Promise<LoyaltyCard> {
+  async createCard(dto: CreateCardCommand): Promise<LoyaltyCard> {
+    const validatedUser = await this.usersRepository.findById(dto.createdBy)
+    if (!validatedUser) {
+      throw new Error('Creating user not found')
+    }
+
+    const isTenantMismatch = validatedUser.tenantId !== dto.tenantId
+    if (isTenantMismatch) {
+      throw new Error('Creating user does not belong to the specified tenant')
+    }
+
+    const existingCustomer = await this.customersRepository.findByPhoneOrEmail({
+      phoneNumber: dto.phoneNumber,
+      email: dto.email,
+      tenantId: dto.tenantId,
+    })
+
+    const validatedCustomer =
+      existingCustomer ||
+      (await this.customersRepository.create({
+        tenantId: dto.tenantId,
+        phoneNumber: dto.phoneNumber,
+        email: dto.email,
+        name: dto.name?.trim() || dto.email.split('@')[0] || 'Anonymous',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      }))
+
+    if (validatedCustomer.tenantId !== dto.tenantId) {
+      throw new Error('Customer does not belong to the specified tenant')
+    }
+
+    const existingCard = await this.cardsRepository.findByCustomerId({
+      customerId: validatedCustomer.id,
+      tenantId: dto.tenantId,
+    })
+    if (existingCard) {
+      throw new Error('Customer already has a loyalty card in this tenant')
+    }
+
     return await this.cardsRepository.create({
       id: randomUUID(),
-      customerId: dto.customerId,
+      customerId: validatedCustomer.id,
       tenantId: dto.tenantId,
-      pointsBalance: dto.pointsBalance || 0,
-      code: dto.code || generateLoyaltyCardCode(dto.tenantId),
+      createdBy: validatedUser.id,
+      pointsBalance: dto.pointsBalance ?? 0,
+      code: dto.code || generateLoyaltyCardCode(validatedUser.tenantId),
       tier: dto.tier || CardTier.BRONZE,
       createdAt: dto.createdAt || new Date(),
       updatedAt: dto.updatedAt || new Date(),
@@ -33,7 +84,7 @@ export class CardsService {
   async resolveCard(identifier: string, tenantId: string): Promise<LoyaltyCard> {
     const card = await this.cardsRepository.findByCode({ code: identifier, tenantId })
     if (!card) {
-      const userCard = await this.cardsRepository.findByUserPhoneOrEmail({
+      const userCard = await this.cardsRepository.findByCustomerPhoneOrEmail({
         phoneOrEmail: identifier,
         tenantId,
       })

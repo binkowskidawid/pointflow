@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Search, CreditCard } from 'lucide-react'
 import { visitsApi } from '@/lib/api/visits'
+import { getApiErrorMessage } from '@/lib/get-api-error-message'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -32,6 +33,7 @@ function VisitsTableSkeleton() {
 
 export function CheckCardView() {
   const { user } = useAuthSession()
+  const tenantId = user?.tenantId ?? ''
   const [cardId, setCardId] = useState('')
   const [submittedCardId, setSubmittedCardId] = useState<string | null>(null)
 
@@ -42,9 +44,8 @@ export function CheckCardView() {
     error,
   } = useQuery({
     queryKey: ['visits', 'card', submittedCardId],
-    queryFn: () => visitsApi.getByCardId(submittedCardId!, user!.tenantId),
-    // Only fetch when we have a submitted card ID
-    enabled: Boolean(submittedCardId),
+    queryFn: () => visitsApi.getByCardId(submittedCardId!, tenantId),
+    enabled: Boolean(submittedCardId && tenantId),
     staleTime: 30_000,
     retry: 1,
   })
@@ -86,10 +87,15 @@ export function CheckCardView() {
                 placeholder="e.g. a1b2c3d4-e5f6-..."
                 className="font-mono"
                 autoComplete="off"
+                minLength={1}
               />
             </div>
             <div className="flex items-end">
-              <Button id="card-check-submit" type="submit" disabled={!cardId.trim() || isLoading}>
+              <Button
+                id="card-check-submit"
+                type="submit"
+                disabled={!cardId.trim() || isLoading || !tenantId}
+              >
                 <Search className="h-4 w-4" />
                 Look up
               </Button>
@@ -110,7 +116,7 @@ export function CheckCardView() {
 
             {isError && (
               <div className="rounded-lg border border-red-900/40 bg-red-950/20 px-4 py-3 text-sm text-red-400">
-                Failed to load visits: {error instanceof Error ? error.message : 'Unknown error'}
+                {getApiErrorMessage(error, 'Failed to load visits.')}
               </div>
             )}
 

@@ -1,14 +1,32 @@
-import { IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Min } from 'class-validator'
+import {
+  IsEmail,
+  IsEnum,
+  IsInt,
+  IsNotEmpty,
+  IsNumberString,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Length,
+  MaxLength,
+  Min,
+} from 'class-validator'
 import { CardTier } from '../enums'
 
 export class CreateLoyaltyCardDto {
-  @IsUUID()
+  @IsNumberString({}, { message: 'Phone number must contain only digits' })
+  @Length(9, 9, { message: 'Phone number must be exactly 9 digits' })
   @IsNotEmpty()
-  customerId!: string
+  phoneNumber!: string
 
-  @IsUUID()
+  @IsEmail({}, { message: 'Wrong email format' })
   @IsNotEmpty()
-  tenantId!: string
+  email!: string
+
+  @IsString()
+  @MaxLength(255)
+  @IsOptional()
+  name?: string
 
   @IsInt()
   @Min(0)

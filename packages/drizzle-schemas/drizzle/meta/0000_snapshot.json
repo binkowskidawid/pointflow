@@ -1,5 +1,5 @@
 {
-  "id": "ca057c38-78f5-478c-a3d1-26fa80f21ec5",
+  "id": "20f94a85-7eb8-40e4-8baf-f81f97da6fdc",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -144,6 +144,12 @@
         },
         "tenant_id": {
           "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true

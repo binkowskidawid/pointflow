@@ -1,36 +1,73 @@
 'use client'
 
-import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { PlusCircle, CheckCircle2 } from 'lucide-react'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import * as z from 'zod'
 import { Currency } from '@pointflow/contracts/enums'
 import { visitsApi } from '@/lib/api/visits'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
+import { getApiErrorMessage } from '@/lib/get-api-error-message'
 import { useAuthSession } from '@/lib/auth/session'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
+  Form,
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form'
 
-type FormState = {
-  cardIdentifier: string
-  receiptAmount: string
-  receiptCurrency: Currency
-}
+const CURRENCIES = Object.values(Currency)
 
-const INITIAL_FORM: FormState = {
+const registerVisitSchema = z.object({
+  cardIdentifier: z
+    .string()
+    .transform((value) => value.trim())
+    .refine((value) => value.length > 0, 'Identifier (email, phone or code) is required'),
+  receiptAmount: z
+    .string()
+    .transform((value) => value.trim())
+    .refine(
+      (value) => value.length > 0 && Number.isFinite(Number(value)) && Number(value) > 0,
+      'Receipt amount must be a positive number.',
+    ),
+  receiptCurrency: z.enum(Currency),
+})
+
+type RegisterVisitFormValues = z.infer<typeof registerVisitSchema>
+
+const INITIAL_FORM: RegisterVisitFormValues = {
   cardIdentifier: '',
   receiptAmount: '',
   receiptCurrency: Currency.PLN,
 }
 
-const CURRENCIES = Object.values(Currency)
-
 export function RegisterVisitView() {
   const queryClient = useQueryClient()
-  const { user } = useAuthSession()
-  const [form, setForm] = useState<FormState>(INITIAL_FORM)
+  const { status, user } = useAuthSession()
+
+  const tenantId = user?.tenantId
+  const userId = user?.id
+
+  const form = useForm<RegisterVisitFormValues>({
+    resolver: zodResolver(registerVisitSchema),
+    defaultValues: INITIAL_FORM,
+    mode: 'onChange',
+  })
 
   const {
     mutate,
@@ -39,46 +76,34 @@ export function RegisterVisitView() {
   } = useMutation({
     mutationFn: visitsApi.register,
     onSuccess: (visit) => {
-      // Invalidate card visits cache so Check Card page auto-refreshes
       void queryClient.invalidateQueries({ queryKey: ['visits', 'card', visit.cardId] })
       void queryClient.invalidateQueries({
         queryKey: ['dashboard', 'tenant-visits', visit.tenantId],
       })
       toast.success(`Visit registered — ${visit.pointsEarned} points awarded!`)
-      setForm(INITIAL_FORM)
+      form.reset(INITIAL_FORM)
     },
     onError: (error: Error) => {
-      toast.error(`Registration failed: ${error.message}`)
+      toast.error(getApiErrorMessage(error, 'Visit registration failed.'))
     },
   })
 
-  function handleChange(field: keyof FormState) {
-    return (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-      setForm((prev) => ({ ...prev, [field]: event.target.value }))
-    }
-  }
-
-  function handleSubmit(event: React.SubmitEvent) {
-    event.preventDefault()
-
-    const amountCents = Math.round(parseFloat(form.receiptAmount) * 100)
-
-    if (isNaN(amountCents) || amountCents <= 0) {
-      toast.error('Receipt amount must be a positive number.')
+  function onSubmit(values: RegisterVisitFormValues) {
+    if (!tenantId || !userId) {
+      toast.error('Your session is not ready yet. Please wait a moment and try again.')
       return
     }
 
+    const amountCents = Math.round(Number(values.receiptAmount) * 100)
+
     mutate({
-      identifier: form.cardIdentifier.trim(),
-      tenantId: user!.tenantId,
+      identifier: values.cardIdentifier,
+      tenantId,
       receiptAmount: amountCents,
-      receiptCurrency: form.receiptCurrency,
-      registeredByUserId: user!.id,
+      receiptCurrency: values.receiptCurrency,
+      registeredByUserId: userId,
     })
   }
-
-  const isFormValid =
-    form.cardIdentifier.trim() && form.receiptAmount && parseFloat(form.receiptAmount) > 0
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -101,64 +126,107 @@ export function RegisterVisitView() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form id="register-visit-form" onSubmit={handleSubmit} className="space-y-5">
-            {/* Card Identifier */}
-            <div className="space-y-1.5">
-              <Label htmlFor="visit-card-identifier">Loyalty Card Number or Phone Number</Label>
-              <Input
-                id="visit-card-identifier"
-                type="text"
-                value={form.cardIdentifier}
-                onChange={handleChange('cardIdentifier')}
-                placeholder="e.g. 1234567890 or c98765..."
-                className="font-mono"
-                autoComplete="off"
-                required
-              />
-            </div>
-
-            {/* Amount + Currency in a row */}
-            <div className="flex gap-3">
-              <div className="flex-1 space-y-1.5">
-                <Label htmlFor="visit-amount">Receipt Amount</Label>
-                <Input
-                  id="visit-amount"
-                  type="number"
-                  value={form.receiptAmount}
-                  onChange={handleChange('receiptAmount')}
-                  placeholder="e.g. 49.99"
-                  min="0.01"
-                  step="0.01"
-                  required
-                />
-              </div>
-              <div className="w-32 space-y-1.5">
-                <Label htmlFor="visit-currency">Currency</Label>
-                {/* Native select — no external dep needed for a 4-item list */}
-                <select
-                  id="visit-currency"
-                  value={form.receiptCurrency}
-                  onChange={handleChange('receiptCurrency')}
-                  className="flex h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 py-1 text-sm text-zinc-100 shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-                >
-                  {CURRENCIES.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <Button
-              id="register-visit-submit"
-              type="submit"
-              className="w-full"
-              disabled={!isFormValid || isPending}
+          <Form {...form}>
+            <form
+              id="register-visit-form"
+              onSubmit={form.handleSubmit(onSubmit)}
+              className="space-y-5"
+              noValidate
             >
-              {isPending ? 'Registering…' : 'Register Visit'}
-            </Button>
-          </form>
+              <FormField
+                control={form.control}
+                name="cardIdentifier"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel htmlFor="visit-card-identifier">
+                      Loyalty Card Number or Phone Number
+                    </FormLabel>
+                    <FormControl>
+                      <Input
+                        id="visit-card-identifier"
+                        type="text"
+                        placeholder="e.g. 1234567890 or c98765..."
+                        className="font-mono"
+                        autoComplete="off"
+                        minLength={1}
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormDescription className="text-xs text-zinc-500">
+                      Enter the card code, card ID, or phone number assigned to the customer.
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <div className="flex gap-3">
+                <div className="flex-1 space-y-1.5">
+                  <FormField
+                    control={form.control}
+                    name="receiptAmount"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel htmlFor="visit-amount">Receipt Amount</FormLabel>
+                        <FormControl>
+                          <Input
+                            id="visit-amount"
+                            type="number"
+                            placeholder="e.g. 49.99"
+                            min="0.01"
+                            step="0.01"
+                            {...field}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+                <div className="w-32 space-y-1.5">
+                  <FormField
+                    control={form.control}
+                    name="receiptCurrency"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Currency</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value}>
+                          <FormControl>
+                            <SelectTrigger id="visit-currency">
+                              <SelectValue placeholder="Currency" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent className="bg-black/80 backdrop-blur-sm w-32">
+                            {CURRENCIES.map((currency) => (
+                              <SelectItem key={currency} value={currency}>
+                                {currency}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              </div>
+
+              <Button
+                id="register-visit-submit"
+                type="submit"
+                className="w-full"
+                disabled={
+                  isPending ||
+                  status === 'checking' ||
+                  !tenantId ||
+                  !userId ||
+                  !form.formState.isValid
+                }
+              >
+                {isPending ? 'Registering…' : 'Register Visit'}
+              </Button>
+            </form>
+          </Form>
         </CardContent>
       </Card>
 

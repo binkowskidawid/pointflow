@@ -2,6 +2,7 @@ export const API_ROUTES = {
   LOYALTY: {
     VISITS: '/loyalty/visits',
     CARD_VISITS: (cardId: string) => `/loyalty/cards/${cardId}/visits`,
+    CARDS: '/loyalty/cards',
     TENANT_VISITS: (tenantId: string) => `/loyalty/visits?tenantId=${tenantId}`,
     PING: '/loyalty/ping',
   },

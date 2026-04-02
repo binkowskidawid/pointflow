@@ -13,6 +13,7 @@ export const loyaltyCards = pgTable(
     tenantId: uuid('tenant_id')
       .notNull()
       .references(() => tenants.id, { onDelete: 'cascade' }),
+    createdBy: uuid('created_by').notNull(),
     code: varchar('code', { length: 20 }).notNull(),
     pointsBalance: integer('points_balance').notNull().default(0),
     tier: varchar('tier', { length: 20 }).notNull().default(CardTier.BRONZE),

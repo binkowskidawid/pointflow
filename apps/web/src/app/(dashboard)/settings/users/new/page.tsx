@@ -54,6 +54,7 @@ const createStaffSchema = z
     phoneNumber: z
       .string()
       .min(9, 'Phone number must be at least 9 digits')
+      .max(9, 'Phone number must be at most 9 digits')
       .transform((val) => val.replace(/\D/g, '').slice(-9))
       .refine(
         (val) => val.length === 0 || val.length === 9,
@@ -139,7 +140,7 @@ export default function NewStaffUserPage() {
         </CardHeader>
 
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)}>
+          <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
             <CardContent className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
                 <FormField
@@ -209,7 +210,13 @@ export default function NewStaffUserPage() {
                     <FormItem>
                       <FormLabel>Phone (optional)</FormLabel>
                       <FormControl>
-                        <Input placeholder="123456789" autoComplete="tel" {...field} />
+                        <Input
+                          type="text"
+                          inputMode="numeric"
+                          placeholder="123456789"
+                          autoComplete="tel"
+                          {...field}
+                        />
                       </FormControl>
                       <FormDescription className="text-[10px] leading-tight">
                         Saved as last 9 digits.

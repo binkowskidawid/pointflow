@@ -4,6 +4,7 @@ import { VisitsModule } from './visits/visits.module'
 import { LoggerModule } from 'nestjs-pino'
 import { CardsModule } from './cards/cards.module'
 import { UsersModule } from './users/users.module'
+import { CustomersModule } from './customers/customers.module'
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
@@ -31,6 +32,7 @@ import { UsersModule } from './users/users.module'
     VisitsModule,
     CardsModule,
     UsersModule,
+    CustomersModule,
   ],
 })
 export class AppModule {}
