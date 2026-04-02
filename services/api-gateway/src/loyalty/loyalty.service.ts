@@ -25,6 +25,10 @@ export class LoyaltyService {
     return this.client.send(LOYALTY_MESSAGES.CARD.CREATE, dto)
   }
 
+  getAllCards(tenantId: string): Observable<LoyaltyCard[]> {
+    return this.client.send(LOYALTY_MESSAGES.CARD.GET_ALL, { tenantId })
+  }
+
   getVisitsByCardId(cardId: string, tenantId: string): Observable<Visit[]> {
     return this.client.send(LOYALTY_MESSAGES.VISIT.GET_BY_CARD, { cardId, tenantId })
   }

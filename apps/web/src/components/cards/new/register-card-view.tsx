@@ -4,24 +4,61 @@ import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, PlusCircle } from 'lucide-react'
 import { toast } from 'sonner'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import * as z from 'zod'
 import { CardTier } from '@pointflow/contracts/enums'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
+  Form,
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form'
 import { cardsApi } from '@/lib/api/cards'
+import { getApiErrorMessage } from '@/lib/get-api-error-message'
 import { useAuthSession } from '@/lib/auth/session'
 
-type FormState = {
-  phoneNumber: string
-  email: string
-  name: string
-  pointsBalance: string
-  tier: CardTier
-}
+const CARD_TIERS = Object.values(CardTier)
 
-const INITIAL_FORM: FormState = {
+const createCardSchema = z.object({
+  phoneNumber: z
+    .string()
+    .min(9, 'Phone number must be at least 9 digits')
+    .max(9, 'Phone number must be at most 9 digits')
+    .transform((value) => value.replace(/\D/g, '').slice(-9))
+    .refine((value) => value.length === 9, 'Phone number must be exactly 9 digits'),
+  email: z.email('Please enter a valid email address').trim(),
+  name: z
+    .string()
+    .transform((value) => value.trim())
+    .refine((value) => value.length <= 255, 'Customer name must be 255 characters or fewer'),
+  pointsBalance: z
+    .string()
+    .transform((value) => value.trim())
+    .refine(
+      (value) => value === '' || /^\d+$/.test(value),
+      'Initial points must be a whole number greater than or equal to 0.',
+    ),
+  tier: z.enum(CardTier),
+})
+
+type CreateCardFormValues = z.infer<typeof createCardSchema>
+
+const INITIAL_FORM: CreateCardFormValues = {
   phoneNumber: '',
   email: '',
   name: '',
@@ -29,33 +66,20 @@ const INITIAL_FORM: FormState = {
   tier: CardTier.BRONZE,
 }
 
-const CARD_TIERS = Object.values(CardTier)
-
-function parsePointsBalance(value: string): number | undefined | null {
-  const trimmed = value.trim()
-
-  if (trimmed === '') {
-    return undefined
-  }
-
-  const parsed = Number(trimmed)
-
-  if (!Number.isInteger(parsed) || parsed < 0) {
-    return null
-  }
-
-  return parsed
-}
-
 export function RegisterCardView() {
   const queryClient = useQueryClient()
   const { user } = useAuthSession()
-  const [form, setForm] = useState<FormState>(INITIAL_FORM)
   const [submittedCustomer, setSubmittedCustomer] = useState<{
     phoneNumber: string
     email: string
     name: string
   } | null>(null)
+
+  const form = useForm<CreateCardFormValues>({
+    resolver: zodResolver(createCardSchema),
+    defaultValues: INITIAL_FORM,
+    mode: 'onChange',
+  })
 
   const {
     mutate,
@@ -69,41 +93,26 @@ export function RegisterCardView() {
       setSubmittedCustomer({
         phoneNumber: variables.phoneNumber,
         email: variables.email,
-        name: variables.name?.trim() ?? '',
+        name: variables.name || variables.email.split('@')[0] || 'Anonymous',
       })
-      setForm(INITIAL_FORM)
+      form.reset(INITIAL_FORM)
     },
     onError: (error: Error) => {
-      toast.error(`Card creation failed: ${error.message}`)
+      toast.error(getApiErrorMessage(error, 'Card creation failed.'))
     },
   })
 
-  function handleChange(field: keyof FormState) {
-    return (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-      setForm((previous) => ({ ...previous, [field]: event.target.value }))
-    }
-  }
-
-  function handleSubmit(event: React.FormEvent) {
-    event.preventDefault()
-
-    const pointsBalance = parsePointsBalance(form.pointsBalance)
-
-    if (pointsBalance === null) {
-      toast.error('Initial points must be a whole number greater than or equal to 0.')
-      return
-    }
+  function onSubmit(values: CreateCardFormValues) {
+    const pointsBalance = values.pointsBalance === '' ? undefined : Number(values.pointsBalance)
 
     mutate({
-      phoneNumber: form.phoneNumber.trim(),
-      email: form.email.trim(),
-      name: form.name.trim() || undefined,
+      phoneNumber: values.phoneNumber,
+      email: values.email,
+      name: values.name || undefined,
       pointsBalance,
-      tier: form.tier,
+      tier: values.tier,
     })
   }
-
-  const isFormValid = Boolean(form.phoneNumber.trim() && form.email.trim())
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -133,102 +142,152 @@ export function RegisterCardView() {
             </p>
           </div>
 
-          <form id="register-card-form" onSubmit={handleSubmit} className="space-y-5">
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="card-phone-number">Phone number</Label>
-                <Input
-                  id="card-phone-number"
-                  type="tel"
-                  value={form.phoneNumber}
-                  onChange={handleChange('phoneNumber')}
-                  placeholder="e.g. 123456789"
-                  className="font-mono"
-                  autoComplete="tel"
-                  inputMode="numeric"
-                  required
-                />
-                <p className="text-xs text-zinc-500">Exactly 9 digits, same format as login.</p>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="card-email">Email</Label>
-                <Input
-                  id="card-email"
-                  type="email"
-                  value={form.email}
-                  onChange={handleChange('email')}
-                  placeholder="e.g. jane.doe@example.com"
-                  autoComplete="email"
-                  required
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="card-name">Customer name</Label>
-              <Input
-                id="card-name"
-                type="text"
-                value={form.name}
-                onChange={handleChange('name')}
-                placeholder="Optional"
-                autoComplete="name"
-              />
-              <p className="text-xs text-zinc-500">
-                Optional. If you leave it blank, the server uses a safe fallback.
-              </p>
-            </div>
-
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="card-points-balance">Initial points balance</Label>
-                <Input
-                  id="card-points-balance"
-                  type="number"
-                  value={form.pointsBalance}
-                  onChange={handleChange('pointsBalance')}
-                  placeholder="0"
-                  min="0"
-                  step="1"
-                  inputMode="numeric"
-                />
-                <p className="text-xs text-zinc-500">Optional. Leave empty to start from zero.</p>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="card-tier">Tier</Label>
-                <select
-                  id="card-tier"
-                  value={form.tier}
-                  onChange={handleChange('tier')}
-                  className="flex h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 py-1 text-sm text-zinc-100 shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-                >
-                  {CARD_TIERS.map((tier) => (
-                    <option key={tier} value={tier}>
-                      {tier}
-                    </option>
-                  ))}
-                </select>
-                <p className="text-xs text-zinc-500">
-                  Bronze is the default when nothing is chosen.
-                </p>
-              </div>
-            </div>
-
-            <div className="rounded-lg border border-emerald-600/20 bg-emerald-950/20 p-4 text-sm text-emerald-200/90">
-              Card code is generated by the server. A customer can have only one card per tenant.
-            </div>
-
-            <Button
-              id="register-card-submit"
-              type="submit"
-              className="w-full"
-              disabled={!isFormValid || isPending}
+          <Form {...form}>
+            <form
+              id="register-card-form"
+              onSubmit={form.handleSubmit(onSubmit)}
+              className="space-y-5"
+              noValidate
             >
-              {isPending ? 'Creating…' : 'Create Card'}
-            </Button>
-          </form>
+              <div className="grid gap-4 md:grid-cols-2">
+                <FormField
+                  control={form.control}
+                  name="phoneNumber"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel htmlFor="card-phone-number">Phone number</FormLabel>
+                      <FormControl>
+                        <Input
+                          id="card-phone-number"
+                          type="text"
+                          placeholder="e.g. 123456789"
+                          className="font-mono"
+                          autoComplete="tel"
+                          inputMode="numeric"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormDescription className="text-xs text-zinc-500">
+                        Exactly 9 digits, same format as login.
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="email"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel htmlFor="card-email">Email</FormLabel>
+                      <FormControl>
+                        <Input
+                          id="card-email"
+                          type="email"
+                          placeholder="e.g. jane.doe@example.com"
+                          autoComplete="email"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+
+              <FormField
+                control={form.control}
+                name="name"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel htmlFor="card-name">Customer name</FormLabel>
+                    <FormControl>
+                      <Input
+                        id="card-name"
+                        type="text"
+                        placeholder="Optional"
+                        autoComplete="name"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormDescription className="text-xs text-zinc-500">
+                      Optional. If you leave it blank, the server uses a safe fallback.
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <div className="grid gap-4 md:grid-cols-2">
+                <FormField
+                  control={form.control}
+                  name="pointsBalance"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel htmlFor="card-points-balance">Initial points balance</FormLabel>
+                      <FormControl>
+                        <Input
+                          id="card-points-balance"
+                          type="number"
+                          placeholder="0"
+                          min="0"
+                          step="1"
+                          inputMode="numeric"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormDescription className="text-xs text-zinc-500">
+                        Optional. Leave empty to start from zero.
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="tier"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Tier</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value}>
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select tier" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent className="bg-black/80 backdrop-blur-sm w-42">
+                          {CARD_TIERS.map((tier) => (
+                            <SelectItem key={tier} value={tier}>
+                              {tier}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormDescription className="text-xs text-zinc-500">
+                        Bronze is the default when nothing is chosen.
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+
+              <div className="rounded-lg border border-emerald-600/20 bg-emerald-950/20 p-4 text-sm text-emerald-200/90">
+                Card code is generated by the server. A customer can have only one card per tenant.
+              </div>
+
+              <Button
+                id="register-card-submit"
+                type="submit"
+                className="w-full"
+                disabled={isPending || !form.formState.isValid}
+              >
+                {isPending ? 'Creating…' : 'Create Card'}
+              </Button>
+            </form>
+          </Form>
         </CardContent>
       </Card>
 

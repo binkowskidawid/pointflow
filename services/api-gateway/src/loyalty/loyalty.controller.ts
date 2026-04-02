@@ -42,6 +42,11 @@ export class LoyaltyController {
     )
   }
 
+  @Get('cards')
+  async getAllCards(@Req() req: RequestWithUser): Promise<LoyaltyCard[]> {
+    return await firstValueFrom(this.loyaltyService.getAllCards(req.user.tenantId))
+  }
+
   @Get('cards/:cardId/visits')
   async getVisitsByCardId(
     @Param('cardId') cardId: string,
