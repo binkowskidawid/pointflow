@@ -25,8 +25,8 @@ export class CardsController {
 
   @MessagePattern(LOYALTY_MESSAGES.CARD.RESOLVE)
   async resolveCard(
-    @Payload() data: { identifier: string; tenantId: string },
+    @Payload() data: { identifier: string; tenantId: string; phone?: string },
   ): Promise<LoyaltyCard> {
-    return this.cardsService.resolveCard(data.identifier, data.tenantId)
+    return this.cardsService.resolveCard(data.identifier, data.tenantId, data.phone)
   }
 }

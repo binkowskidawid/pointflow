@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common'
 import { ClientsModule, Transport } from '@nestjs/microservices'
 import { LoyaltyController } from './loyalty.controller'
 import { LoyaltyService } from './loyalty.service'
+import { PublicLoyaltyController } from '../public-loyalty/public-loyalty.controller'
+import { PublicLoyaltyService } from '../public-loyalty/public-loyalty.service'
 
 @Module({
   imports: [
@@ -17,7 +19,7 @@ import { LoyaltyService } from './loyalty.service'
     ]),
   ],
   exports: [ClientsModule],
-  controllers: [LoyaltyController],
-  providers: [LoyaltyService],
+  controllers: [LoyaltyController, PublicLoyaltyController],
+  providers: [LoyaltyService, PublicLoyaltyService],
 })
 export class LoyaltyModule {}

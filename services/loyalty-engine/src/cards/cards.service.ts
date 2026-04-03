@@ -81,8 +81,22 @@ export class CardsService {
     return this.cardsRepository.findById({ cardId })
   }
 
-  async resolveCard(identifier: string, tenantId: string): Promise<LoyaltyCard> {
+  async resolveCard(identifier: string, tenantId: string, phone?: string): Promise<LoyaltyCard> {
     const card = await this.cardsRepository.findByCode({ code: identifier, tenantId })
+
+    if (phone) {
+      if (!card) throw new Error('Invalid card data')
+
+      const customer = await this.customersRepository.findById(card.customerId)
+      const normalizedPhone = phone.replace(/\D/g, '').slice(-9)
+      const dbPhone = customer?.phoneNumber.replace(/\D/g, '').slice(-9)
+
+      if (normalizedPhone !== dbPhone) {
+        throw new Error('Invalid card data')
+      }
+      return card
+    }
+
     if (!card) {
       const userCard = await this.cardsRepository.findByCustomerPhoneOrEmail({
         phoneOrEmail: identifier,
