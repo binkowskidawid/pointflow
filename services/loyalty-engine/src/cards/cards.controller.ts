@@ -1,5 +1,5 @@
 import { Controller } from '@nestjs/common'
-import type { LoyaltyCard } from '@pointflow/types'
+import type { LoyaltyCard, PublicCardView } from '@pointflow/types'
 import { MessagePattern, Payload } from '@nestjs/microservices'
 import { CardsService, CreateCardCommand } from './cards.service'
 import { LOYALTY_MESSAGES } from '@pointflow/contracts'
@@ -25,8 +25,21 @@ export class CardsController {
 
   @MessagePattern(LOYALTY_MESSAGES.CARD.RESOLVE)
   async resolveCard(
-    @Payload() data: { identifier: string; tenantId: string; phone?: string },
+    @Payload()
+    data: {
+      identifier: string
+      tenantId: string
+      phone?: string
+      slug?: string
+    },
   ): Promise<LoyaltyCard> {
-    return this.cardsService.resolveCard(data.identifier, data.tenantId, data.phone)
+    return this.cardsService.resolveCard(data.identifier, data.tenantId, data.phone, data.slug)
+  }
+
+  @MessagePattern(LOYALTY_MESSAGES.CARD.RESOLVE_PUBLIC)
+  async resolvePublicCard(
+    @Payload() data: { identifier: string; phone: string; slug: string },
+  ): Promise<PublicCardView> {
+    return this.cardsService.resolvePublicCard(data.identifier, data.phone, data.slug)
   }
 }

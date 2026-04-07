@@ -28,7 +28,8 @@
     "@pointflow/utils": "workspace:*",
     "dotenv": "^17.3.1",
     "drizzle-orm": "^0.45.1",
-    "postgres": "^3.4.8"
+    "postgres": "^3.4.8",
+    "reflect-metadata": "^0.2.2"
   },
   "devDependencies": {
     "@pointflow/typescript-config": "workspace:*",

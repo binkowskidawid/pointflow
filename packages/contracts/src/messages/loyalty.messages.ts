@@ -9,6 +9,7 @@ export const LOYALTY_MESSAGES = {
     GET_BY_ID: 'loyalty.card.get_by_id',
     GET_ALL: 'loyalty.card.get_all',
     RESOLVE: 'loyalty.card.resolve',
+    RESOLVE_PUBLIC: 'loyalty.card.resolve_public',
   },
   INTERNAL: {
     PING: 'loyalty.internal.ping',

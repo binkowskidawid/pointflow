@@ -1,11 +1,13 @@
 import { Injectable } from '@nestjs/common'
 import { CardTier, type CreateLoyaltyCardDto } from '@pointflow/contracts'
-import type { LoyaltyCard } from '@pointflow/types'
+import type { LoyaltyCard, PublicCardView, PublicVisit } from '@pointflow/types'
 import { randomUUID } from 'crypto'
 import { CardsRepository } from './cards.repository'
 import { generateLoyaltyCardCode } from '@pointflow/utils'
 import { UsersRepository } from 'src/users/users.repository'
 import { CustomersRepository } from 'src/customers/customers.repository'
+import { TenantsRepository } from 'src/tenants/tenants.repository'
+import { VisitsRepository } from 'src/visits/visits.repository'
 
 export type CreateCardCommand = CreateLoyaltyCardDto & {
   tenantId: string
@@ -18,6 +20,8 @@ export class CardsService {
     private readonly cardsRepository: CardsRepository,
     private readonly usersRepository: UsersRepository,
     private readonly customersRepository: CustomersRepository,
+    private readonly tenantsRepository: TenantsRepository,
+    private readonly visitsRepository: VisitsRepository,
   ) {}
 
   async createCard(dto: CreateCardCommand): Promise<LoyaltyCard> {
@@ -81,8 +85,25 @@ export class CardsService {
     return this.cardsRepository.findById({ cardId })
   }
 
-  async resolveCard(identifier: string, tenantId: string, phone?: string): Promise<LoyaltyCard> {
-    const card = await this.cardsRepository.findByCode({ code: identifier, tenantId })
+  async resolveCard(
+    identifier: string,
+    tenantId: string,
+    phone?: string,
+    slug?: string,
+  ): Promise<LoyaltyCard> {
+    let targetTenantId = tenantId
+
+    // Mapowanie slug -> tenantId dla Portalu Klienta
+    if (tenantId === 'public' && slug) {
+      const tenant = await this.tenantsRepository.findBySlug(slug)
+      if (!tenant) throw new Error('Invalid card data')
+      targetTenantId = tenant.id
+    }
+
+    const card = await this.cardsRepository.findByCode({
+      code: identifier,
+      tenantId: targetTenantId,
+    })
 
     if (phone) {
       if (!card) throw new Error('Invalid card data')
@@ -100,7 +121,7 @@ export class CardsService {
     if (!card) {
       const userCard = await this.cardsRepository.findByCustomerPhoneOrEmail({
         phoneOrEmail: identifier,
-        tenantId,
+        tenantId: targetTenantId,
       })
       if (!userCard) {
         throw new Error('Card not found')
@@ -112,5 +133,40 @@ export class CardsService {
 
   async addPoints(cardId: string, points: number): Promise<Pick<LoyaltyCard, 'pointsBalance'>> {
     return await this.cardsRepository.updatePoints({ id: cardId, pointsDelta: points })
+  }
+
+  async resolvePublicCard(
+    identifier: string,
+    phone: string,
+    slug: string,
+  ): Promise<PublicCardView> {
+    const tenant = await this.tenantsRepository.findBySlug(slug)
+    if (!tenant) throw new Error('Invalid card data')
+
+    const card = await this.cardsRepository.findByCode({ code: identifier, tenantId: tenant.id })
+    if (!card) throw new Error('Invalid card data')
+
+    const customer = await this.customersRepository.findById(card.customerId)
+    const normalizedPhone = phone.replace(/\D/g, '').slice(-9)
+    const dbPhone = customer?.phoneNumber.replace(/\D/g, '').slice(-9)
+
+    if (normalizedPhone !== dbPhone) throw new Error('Invalid card data')
+
+    const rawVisits = await this.visitsRepository.findByCardId({ cardId: card.id })
+    const visits: PublicVisit[] = rawVisits.slice(0, 10).map((v) => ({
+      pointsEarned: v.pointsEarned,
+      amountSpent: v.amountSpent,
+      currency: v.currency,
+      promotionName: v.appliedRuleSnapshot.name,
+      occurredAt: v.occurredAt,
+    }))
+
+    return {
+      code: card.code,
+      pointsBalance: card.pointsBalance,
+      tier: card.tier,
+      customerFirstName: customer?.name?.split(' ')[0] ?? 'Member',
+      visits,
+    }
   }
 }

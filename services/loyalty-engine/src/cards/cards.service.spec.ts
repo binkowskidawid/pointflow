@@ -14,6 +14,8 @@ import { CardTier } from '@pointflow/contracts'
 import type { LoyaltyCard } from '@pointflow/types'
 import { UsersRepository } from 'src/users/users.repository'
 import { CustomersRepository } from 'src/customers/customers.repository'
+import { TenantsRepository } from 'src/tenants/tenants.repository'
+import { VisitsRepository } from 'src/visits/visits.repository'
 
 vi.mock('@pointflow/utils', () => ({
   generateLoyaltyCardCode: vi.fn(),
@@ -58,7 +60,18 @@ describe('CardsService', () => {
     } satisfies Partial<CustomersRepository> as MockedObject<CustomersRepository>
 
     mockGenerateCode = vi.mocked(generateLoyaltyCardCode)
-    service = new CardsService(mockRepo, mockUsersRepo, mockCustomersRepo)
+    service = new CardsService(
+      mockRepo,
+      mockUsersRepo,
+      mockCustomersRepo,
+      {
+        findBySlug: vi.fn(),
+        findById: vi.fn(),
+      } as unknown as TenantsRepository,
+      {
+        findByCardId: vi.fn(),
+      } as unknown as VisitsRepository,
+    )
   })
 
   it('creates card with all defaults (auto UUID, code, tier=Bronze, points=0)', async () => {

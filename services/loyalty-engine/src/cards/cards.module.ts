@@ -6,6 +6,8 @@ import { CardsRepository } from './cards.repository'
 import { CardsController } from './cards.controller'
 import { UsersModule } from '../users/users.module'
 import { CustomersModule } from '../customers/customers.module'
+import { TenantsModule } from '../tenants/tenants.module'
+import { VisitsRepository } from '../visits/visits.repository'
 import { ConfigModule, ConfigService } from '@nestjs/config'
 
 @Module({
@@ -13,6 +15,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config'
     DatabaseModule,
     UsersModule,
     CustomersModule,
+    TenantsModule,
     ClientsModule.registerAsync([
       {
         name: 'KAFKA_SERVICE',
@@ -32,7 +35,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config'
     ]),
   ],
   controllers: [CardsController],
-  providers: [CardsService, CardsRepository],
+  providers: [CardsService, CardsRepository, VisitsRepository],
   exports: [CardsService],
 })
 export class CardsModule {}
