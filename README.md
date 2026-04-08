@@ -183,7 +183,8 @@ pnpm run dev
 - [x] **Stage 2** — Auth Service (Login & JWT Tokens + Frontend Auth Flow)
 - [x] **Stage 2** — Auth Service (RBAC + tenant-aware dashboard flows)
 - [x] **Stage 2** — Security hardening (OWASP Top 10 audit, Phases 1–4 complete)
-- [ ] **Stage 3** — Analytics Service + Customer Portal
+- [x] **Stage 3** — Customer Portal (self-service, no login required)
+- [ ] **Stage 3** — Analytics Service
 - [ ] **Stage 3** — v1.0.0 release with `quickstart.sh`
 - [ ] **Stage 4** — WebSockets real-time dashboard
 - [ ] **Stage 4** — JavaScript/TypeScript SDK

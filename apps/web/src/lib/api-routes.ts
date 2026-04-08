@@ -14,4 +14,7 @@ export const API_ROUTES = {
     ME: '/auth/me',
     PING: '/auth/ping',
   },
+  PUBLIC: {
+    CARD_STATUS: '/public/loyalty/card-status',
+  },
 } as const

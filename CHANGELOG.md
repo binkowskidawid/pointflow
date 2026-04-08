@@ -11,6 +11,8 @@ PointFlow adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Security
 
+- **[CRITICAL] Customer Portal — phone number moved from URL querystring to POST body** — `GET /public/loyalty/card-status?phone=...` replaced with `POST /public/loyalty/card-status` with `@Body()`; phone (PII) no longer appears in server logs, browser history, Referer headers, or analytics pipelines
+- **[CRITICAL] Added `CheckCardStatusDto` validation on public portal endpoint** — `@IsString @MinLength` guards via `class-validator` ensure malformed requests return `400` instead of an unhandled `TypeError` with stack trace in the `500` response body
 - **[CRITICAL] Removed `passwordHash`, `twoFactorSecret`, `twoFactorEnabled` from `UserCreatedEvent`** — sensitive fields no longer published to Kafka or stored in downstream service databases (`loyalty-engine`, `notifications`); services use a `PASSWORD_HASH_PLACEHOLDER` sentinel for required NOT NULL columns
 - **[CRITICAL] Fixed IDOR in loyalty endpoints** — `tenantId` extracted exclusively from JWT payload; request-supplied tenant values ignored entirely
 - **[HIGH] Replaced `Math.random()` with `crypto.randomBytes()`** in `generateLoyaltyCardCode` — cryptographically secure RNG for all loyalty card codes
@@ -34,6 +36,13 @@ PointFlow adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Customer Portal** — unauthenticated self-service page at `/{slug}` (dynamic Next.js route) where customers check their points balance, tier, and visit history using card code + phone number without any login
+- **Public tier progress card** — real-time progress bar computed from `TIER_THRESHOLDS` and `NEXT_TIER` constants; shows `{n} pts to {NextTier}` or "Highest tier achieved!" for Diamond members
+- **`packages/types` — `PublicCardView` and `PublicVisit` types** — minimal safe projection of card data for the public portal (no internal IDs, no operator data)
+- **`packages/contracts` — `CheckCardStatusDto`** — shared DTO with `@IsString @MinLength` guards consumed by API Gateway's public endpoint
+- **`services/loyalty-engine` — `TenantsRepository` and `TenantsModule`** — resolves tenant UUID from URL slug, enabling human-readable portal URLs
+- **`services/loyalty-engine` — `resolvePublicCard` in `CardsService`** — fetches card by code+phone within the correct tenant, returns last 10 visits; throws generic `NotFoundException` on any mismatch (anti-enumeration)
+- **`apps/web` — `publicApiClient`** — unauthenticated Axios instance (no JWT interceptors) for portal requests
 - **`react-hook-form` + `zod` integration** — Refactored all dashboard forms (Card Registration, Visit Logging, Staff Creation) to use standardized schema-based validation and state management.
 - **Tailwind CSS 4.0 `@theme` compatibility** — Manually defined Shadcn UI CSS variables (e.g., `--destructive`) in `globals.css` to fix invisible error messages in Tailwind 4 projects.
 - **Form UX Hardening** — Disabled native HTML5 validation via `noValidate` to allow Zod-driven error reporting under input fields.
