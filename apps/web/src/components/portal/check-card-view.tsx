@@ -6,7 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import * as z from 'zod'
 import { useQuery } from '@tanstack/react-query'
 import type { PublicCardView } from '@pointflow/types'
-import { TIER_LABELS, TIER_GRADIENT } from '@/constants'
+import { TIER_LABELS, TIER_GRADIENT, TIER_THRESHOLDS, NEXT_TIER } from '@/constants'
 import { publicPortalApi } from '@/lib/api/portal'
 import {
   Search,
@@ -17,8 +17,6 @@ import {
   AlertCircle,
   Loader2,
   Calendar,
-  Gift,
-  ArrowRight,
 } from 'lucide-react'
 import {
   Form,
@@ -66,8 +64,20 @@ export function CheckCardView({ slug }: CheckCardViewProps) {
     setSubmittedValues(values)
   }
 
+  const nextTier = data ? NEXT_TIER[data.tier] : null
+  const nextThreshold = nextTier ? TIER_THRESHOLDS[nextTier] : 0
+  const tierMin = data ? TIER_THRESHOLDS[data.tier] : 0
+  const ptsToNext = nextTier && data ? Math.max(0, nextThreshold - data.pointsBalance) : 0
+  const tierProgress =
+    nextTier && data
+      ? Math.min(
+          100,
+          Math.round(((data.pointsBalance - tierMin) / (nextThreshold - tierMin)) * 100),
+        )
+      : 100
+
   return (
-    <div className="max-w-2xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
+    <div className="max-w-3xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
       <div className="text-center space-y-4">
         <h1 className="text-4xl font-extrabold tracking-tight text-zinc-100">
           Welcome to <span className="text-emerald-500">Loyalty Portal</span>
@@ -194,18 +204,27 @@ export function CheckCardView({ slug }: CheckCardViewProps) {
             </div>
 
             <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 flex flex-col justify-between">
-              <div className="space-y-2">
-                <p className="text-sm font-medium text-zinc-400">Your next reward</p>
-                <div className="text-3xl font-bold text-emerald-400 flex items-center gap-2">
-                  <Gift className="w-6 h-6" /> -20%
-                </div>
-                <p className="text-xs text-zinc-500">
-                  You are 15 pts away from your next discount tier.
-                </p>
+              <div className="space-y-3">
+                <p className="text-sm font-medium text-zinc-400">Tier progress</p>
+                {nextTier ? (
+                  <>
+                    <div className="text-2xl font-bold text-emerald-400">
+                      {ptsToNext} pts to {TIER_LABELS[nextTier]}
+                    </div>
+                    <div className="w-full bg-zinc-700 rounded-full h-2">
+                      <div
+                        className="bg-emerald-500 h-2 rounded-full transition-all duration-700"
+                        style={{ width: `${tierProgress}%` }}
+                      />
+                    </div>
+                    <p className="text-xs text-zinc-500">
+                      {data.pointsBalance} / {nextThreshold} pts
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-base font-bold text-emerald-400">Highest tier achieved!</p>
+                )}
               </div>
-              <button className="mt-4 w-full text-sm font-bold text-zinc-100 flex items-center justify-center gap-2 hover:text-emerald-400 transition-colors">
-                View terms <ArrowRight className="w-4 h-4" />
-              </button>
             </div>
           </div>
 
@@ -221,9 +240,9 @@ export function CheckCardView({ slug }: CheckCardViewProps) {
               <p className="py-8 text-center text-sm text-zinc-500">No visits recorded yet.</p>
             ) : (
               <div className="divide-y divide-zinc-800">
-                {data.visits.map((visit, i) => (
+                {data.visits.map((visit) => (
                   <div
-                    key={i}
+                    key={`${String(visit.occurredAt)}-${visit.pointsEarned}-${visit.amountSpent}`}
                     className="px-6 py-4 flex justify-between items-center hover:bg-zinc-800/50 transition-colors"
                   >
                     <div className="flex items-center gap-3">

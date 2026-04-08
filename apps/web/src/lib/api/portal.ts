@@ -4,8 +4,10 @@ import publicApiClient from '@/lib/public-api-client'
 
 export const publicPortalApi = {
   getCardStatus: async (code: string, phone: string, slug: string): Promise<PublicCardView> => {
-    const { data } = await publicApiClient.get<PublicCardView>(API_ROUTES.PUBLIC.CARD_STATUS, {
-      params: { code, phone, slug },
+    const { data } = await publicApiClient.post<PublicCardView>(API_ROUTES.PUBLIC.CARD_STATUS, {
+      code,
+      phone,
+      slug,
     })
     return data
   },

@@ -1,20 +1,17 @@
-import { Controller, Get, Query } from '@nestjs/common'
+import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common'
 import { Public } from '../auth/public.decorator'
 import { PublicLoyaltyService } from './public-loyalty.service'
+import { CheckCardStatusDto } from '@pointflow/contracts'
 
 @Controller('public/loyalty')
 @Public()
 export class PublicLoyaltyController {
   constructor(private readonly publicLoyaltyService: PublicLoyaltyService) {}
 
-  @Get('card-status')
-  async getCardStatus(
-    @Query('code') code: string,
-    @Query('phone') phone: string,
-    @Query('slug') slug: string,
-  ) {
-    const cleanPhone = phone.replace(/\D/g, '').slice(-9)
-
-    return this.publicLoyaltyService.resolvePublicCard(code, cleanPhone, slug)
+  @Post('card-status')
+  @HttpCode(HttpStatus.OK)
+  async getCardStatus(@Body() dto: CheckCardStatusDto) {
+    const cleanPhone = dto.phone.replace(/\D/g, '').slice(-9)
+    return this.publicLoyaltyService.resolvePublicCard(dto.code, cleanPhone, dto.slug)
   }
 }
