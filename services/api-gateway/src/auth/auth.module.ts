@@ -3,13 +3,12 @@ import { APP_GUARD } from '@nestjs/core'
 import { ClientsModule, Transport } from '@nestjs/microservices'
 import { AuthController } from './auth.controller'
 import { AuthService } from './auth.service'
-import { PassportModule } from '@nestjs/passport'
-import { JwtStrategy } from './jwt.strategy'
-import { JwtAuthGuard } from './jwt-auth.guard'
+import { SessionAuthGuard } from './session-auth.guard'
+import { RedisModule } from '../redis/redis.module'
 
 @Module({
   imports: [
-    PassportModule.register({ defaultStrategy: 'jwt' }),
+    RedisModule,
     ClientsModule.register([
       {
         name: 'AUTH_SERVICE',
@@ -23,6 +22,6 @@ import { JwtAuthGuard } from './jwt-auth.guard'
   ],
   exports: [ClientsModule],
   controllers: [AuthController],
-  providers: [AuthService, JwtStrategy, { provide: APP_GUARD, useClass: JwtAuthGuard }],
+  providers: [AuthService, { provide: APP_GUARD, useClass: SessionAuthGuard }],
 })
 export class AuthModule {}

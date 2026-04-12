@@ -36,10 +36,10 @@ export class LoginUserDto {
 
 export class LoginResponseDto {
   @IsString()
-  accessToken!: string
+  sessionId!: string
 
   @IsString()
-  refreshToken!: string
+  csrfToken!: string
 
   @ValidateNested()
   @Type(() => LoginUserDto)

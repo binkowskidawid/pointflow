@@ -11,7 +11,41 @@ PointFlow adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Security
 
-- **[CRITICAL] Customer Portal — phone number moved from URL querystring to POST body** — `GET /public/loyalty/card-status?phone=...` replaced with `POST /public/loyalty/card-status` with `@Body()`; phone (PII) no longer appears in server logs, browser history, Referer headers, or analytics pipelines
+- **[HIGH] Logout endpoint now requires active session** — removed `@Public()` from `POST /auth/logout`; unauthenticated callers receive `401` instead of being able to evict arbitrary sessions via a session ID
+- **[HIGH] GET /csrf hardened with `X-Requested-With` check** — browser passive requests (navigations, `<img>` prefetch) can no longer trigger CSRF token issuance; header `X-Requested-With: pointflow` is required
+- **[HIGH] sessionId validated against regex before Redis lookup** — `^[a-f0-9]{64}$` applied in `SessionAuthGuard` and `cookie.util.ts`; malformed values are rejected without touching Redis (prevents potential key injection)
+- **[HIGH] `ipAddress` and `userAgent` now captured in auth_events audit log** — `RequestMetadata` propagated through the full chain: HTTP request → API Gateway → TCP message → Auth Service → `auth_events` CockroachDB table; previously always `null`
+- **[MEDIUM] Sliding window session TTL** — `SessionAuthGuard` calls `redis.expire(sessionKey, 604800)` on every successful authenticated request; idle sessions still expire after 7 days, but active sessions renew automatically
+- **[MEDIUM] Max 5 concurrent sessions per user** — `SessionRepository` maintains a `user_sessions:{userId}` sorted set (score = creation timestamp); when the limit is exceeded the oldest session is automatically revoked; prevents unbounded session accumulation
+- **[MEDIUM] Frontend logout sends `X-CSRF-Token` header** — `logoutSession()` in `apps/web` now fetches the stored token and includes it in the `DELETE /auth/logout` request; `clearSession()` always runs in `finally` for resilience
+- **[MEDIUM] `SessionData` type unified in `@pointflow/types`** — removed local duplicate in `session.repository.ts`; single source of truth exported from the shared types package
+- **[LOW] `csrfToken` and `sessionId` added to Pino redaction list** — both values are now masked as `[REDACTED]` in all log output across API Gateway
+- **[LOW] `parseCookie` extracted to shared `cookie.util.ts`** — eliminated duplication between `SessionAuthGuard` and `auth.controller.ts`; both helpers (`parseCookie`, `isValidSessionId`) tested from a single location
+
+- **[CRITICAL] Replaced stateless JWT auth with stateful Redis session auth** — `accessToken`/`refreshToken` removed entirely; login now stores a session in Redis (key `session:{32-byte-hex}`, TTL 7 days) and returns a `csrfToken` in the response body; session cookie `pointflow_session` is HttpOnly + SameSite=strict; revocation is immediate (delete Redis key)
+- **[HIGH] Added CSRF double-submit cookie protection** — `SessionAuthGuard` in API Gateway performs `timingSafeEqual(csrfFromRedis, csrfFromHeader)`; constant-time comparison eliminates timing oracle attacks
+- **[HIGH] Added auth event audit log** — `auth_events` table in CockroachDB (Drizzle ORM) records `LOGIN_SUCCESS`, `LOGIN_FAILED`, and `LOGOUT` events with `userId`, `tenantId`, `ipAddress`, `userAgent`, `sessionId`; writes are best-effort (never block the main request)
+
+### Added
+
+- **Seq structured log viewer** — `datalust/seq:latest` single container in `infrastructure/docker-compose.yml`; UI at `http://localhost:5340`, CLEF ingestion at `http://localhost:5341`; `SEQ_URL` added to `turbo.json globalEnv`
+- **`pino-seq` transport in all 4 NestJS services** — `api-gateway`, `auth`, `loyalty-engine`, and `notifications` stream structured JSON logs to Seq via `pino.multistream`; pino-pretty stream retained for local terminal output; ESM-only `pino-seq` loaded via `Function('return import("pino-seq")')()` to survive TypeScript CJS transpilation
+- **`SessionRepository`** (`services/auth/src/session/session.repository.ts`) — creates, retrieves, and deletes Redis sessions; `sessionId` and `csrfToken` generated with `crypto.randomBytes(32).toString('hex')`
+- **`SessionAuthGuard`** (`services/api-gateway/src/auth/session-auth.guard.ts`) — replaces `JwtAuthGuard`; reads `pointflow_session` cookie, fetches session from Redis, validates `X-CSRF-Token` header; respects `@Public()` decorator via `Reflector`
+- **`RedisModule`** (`services/api-gateway/src/redis/redis.module.ts`) — `@Global()` ioredis client module for API Gateway, mirroring auth service Redis configuration
+- **`auth-events` Drizzle schema** — new table added to `packages/drizzle-schemas/src/auth-events.schema.ts` and exported from package index
+- **`SESSION.DELETE` and `SESSION.GET_CSRF` message patterns** — added to `AUTH_MESSAGES` in `@pointflow/contracts`
+
+### Removed
+
+- **Stateless JWT token issuance** — `JwtModule`, `TokenRepository`, Redis refresh token store, `AUTH_REFRESH_SECRET`, `AUTH_REFRESH_TOKEN_TTL_SECONDS` removed from auth service
+- **`/api/v1/auth/refresh` endpoint** — no longer needed; session lifetime managed via Redis TTL
+- **`PassportModule`, `JwtStrategy`, `JwtAuthGuard`** — removed from API Gateway; replaced by `SessionAuthGuard`
+- **`accessToken` and `refreshToken`** — removed from `LoginResponseDto` in `@pointflow/contracts`; replaced by `sessionId` + `csrfToken`
+- **`USER.REFRESH` and `USER.LOGOUT` message patterns** — removed from `AUTH_MESSAGES`
+
+### [CRITICAL] Customer Portal — phone number moved from URL querystring to POST body\*\* — `GET /public/loyalty/card-status?phone=...` replaced with `POST /public/loyalty/card-status` with `@Body()`; phone (PII) no longer appears in server logs, browser history, Referer headers, or analytics pipelines
+
 - **[CRITICAL] Added `CheckCardStatusDto` validation on public portal endpoint** — `@IsString @MinLength` guards via `class-validator` ensure malformed requests return `400` instead of an unhandled `TypeError` with stack trace in the `500` response body
 - **[CRITICAL] Removed `passwordHash`, `twoFactorSecret`, `twoFactorEnabled` from `UserCreatedEvent`** — sensitive fields no longer published to Kafka or stored in downstream service databases (`loyalty-engine`, `notifications`); services use a `PASSWORD_HASH_PLACEHOLDER` sentinel for required NOT NULL columns
 - **[CRITICAL] Fixed IDOR in loyalty endpoints** — `tenantId` extracted exclusively from JWT payload; request-supplied tenant values ignored entirely

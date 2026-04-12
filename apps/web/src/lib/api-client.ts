@@ -1,6 +1,5 @@
-import axios, { AxiosHeaders, type AxiosError, type InternalAxiosRequestConfig } from 'axios'
-import { API_ROUTES } from '@/lib/api-routes'
-import { clearSession, getAccessToken, refreshSession } from '@/lib/auth/session'
+import axios, { AxiosHeaders, type AxiosError } from 'axios'
+import { clearSession, getCsrfToken } from '@/lib/auth/session'
 
 const apiClient = axios.create({
   baseURL: `${process.env.NEXT_PUBLIC_API_GATEWAY_URL || 'http://localhost:3001'}/api/v1`,
@@ -11,78 +10,25 @@ const apiClient = axios.create({
   timeout: 10_000,
 })
 
-type RetryableRequest = InternalAxiosRequestConfig & {
-  _retry?: boolean
-}
-
-const AUTH_ROUTES_THAT_SHOULD_NOT_REFRESH = [
-  API_ROUTES.AUTH.LOGIN,
-  API_ROUTES.AUTH.REFRESH,
-  API_ROUTES.AUTH.LOGOUT,
-  API_ROUTES.AUTH.PING,
-] as const
-
-function shouldSkipRefresh(requestUrl: string | undefined): boolean {
-  if (!requestUrl) {
-    return false
-  }
-
-  return AUTH_ROUTES_THAT_SHOULD_NOT_REFRESH.some((route) => requestUrl.includes(route))
-}
-
-function setAuthorizationHeader(
-  request: { headers?: InternalAxiosRequestConfig['headers'] },
-  accessToken: string | null,
-): void {
-  if (!accessToken) {
-    return
-  }
-
-  const normalizedHeaders = AxiosHeaders.from(request.headers ?? {})
-  normalizedHeaders.set('Authorization', `Bearer ${accessToken}`)
-  request.headers = normalizedHeaders
-}
-
-function shouldAttemptRefresh(
-  error: AxiosError,
-  request: RetryableRequest | undefined,
-): request is RetryableRequest {
-  return (
-    error.response?.status === 401 &&
-    request !== undefined &&
-    !request._retry &&
-    !shouldSkipRefresh(request.url)
-  )
-}
-
 apiClient.interceptors.request.use((config) => {
-  const accessToken = getAccessToken()
-
-  setAuthorizationHeader(config, accessToken)
-
+  const csrfToken = getCsrfToken()
+  if (csrfToken) {
+    const normalizedHeaders = AxiosHeaders.from(config.headers ?? {})
+    normalizedHeaders.set('X-CSRF-Token', csrfToken)
+    config.headers = normalizedHeaders
+  }
   return config
 })
 
-// Centralize API error logging — avoids duplicate try/catch in every api function
 apiClient.interceptors.response.use(
   (response) => response,
-  async (error: AxiosError) => {
+  (error: AxiosError) => {
     if (process.env.NODE_ENV === 'development') {
       console.error('[API Error]', error.config?.url, error.response?.status, error.message)
     }
 
-    const originalRequest = error.config as RetryableRequest | undefined
-
-    if (shouldAttemptRefresh(error, originalRequest)) {
-      originalRequest._retry = true
-
-      const session = await refreshSession()
-
-      if (session?.accessToken) {
-        setAuthorizationHeader(originalRequest, session.accessToken)
-        return await apiClient.request(originalRequest)
-      }
-
+    // Session expired — redirect to login on 401
+    if (error.response?.status === 401) {
       clearSession()
     }
 

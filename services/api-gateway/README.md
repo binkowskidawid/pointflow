@@ -16,14 +16,20 @@ Instead of authenticating and parsing requests in every downstream microservice,
 
 - **Single Entry Point**: Exposes a unified REST API (`/api/v1`) to the web clients.
 - **Request Validation**: Sanitizes and validates incoming payloads using `class-validator` before they reach the core system.
-- **Authentication Gateway**: Verifies JWT tokens and manages session states, proxying auth tasks to the Auth service.
+- **Authentication Gateway**: Validates stateful Redis sessions via `SessionAuthGuard`:
+  - reads `pointflow_session` HttpOnly cookie; rejects values not matching `^[a-f0-9]{64}$` before any Redis I/O
+  - verifies `X-CSRF-Token` header with constant-time `timingSafeEqual`
+  - refreshes the session TTL on every successful request (7-day **sliding window**)
+  - proxies auth tasks to the Auth service over TCP
 - **Protocol Translation**: Translates incoming HTTP/REST requests into internal TCP microservice messages using `@nestjs/microservices`.
 - **Centralized Logging**: Implements enterprise-grade JSON logging (`nestjs-pino`) to trace the ingress traffic safely.
 
 ## 🛠️ Tech Stack
 
 - **Framework**: NestJS 11
-- **Logging**: Pino HTTP (`nestjs-pino`)
+- **Session Guard**: `SessionAuthGuard` — ioredis + `timingSafeEqual` CSRF check
+- **Session Store**: Redis (ioredis) via `RedisModule` (`@Global()`)
+- **Logging**: Pino HTTP (`nestjs-pino`) with pino-seq transport → Seq log viewer
 - **Validation**: `class-validator` & `class-transformer`
 - **Transport Strategy**: TCP Microservices Client
 
@@ -43,3 +49,14 @@ Each service manages its own environment variables to retain pure decoupling. En
 ```bash
 cp .env.example .env
 ```
+
+## 🔐 Auth Endpoints
+
+| Method   | Path                    | Guard       | Notes                                                                        |
+| -------- | ----------------------- | ----------- | ---------------------------------------------------------------------------- |
+| `POST`   | `/api/v1/auth/login`    | Public      | Issues `pointflow_session` cookie + `csrfToken` in body                      |
+| `GET`    | `/api/v1/auth/csrf`     | Public (¹)  | Returns fresh `csrfToken`; requires `X-Requested-With: pointflow` header     |
+| `DELETE` | `/api/v1/auth/logout`   | SessionAuth | Requires valid session cookie + `X-CSRF-Token` header; no longer `@Public()` |
+| `POST`   | `/api/v1/auth/register` | Public      | Creates new user account                                                     |
+
+_(¹) Public route but protected against passive browser prefetch via `X-Requested-With` check._

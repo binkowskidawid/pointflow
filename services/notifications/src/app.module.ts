@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common'
 import { ConfigModule, ConfigService } from '@nestjs/config'
 import { LoggerModule } from 'nestjs-pino'
+import pino from 'pino'
 import { MailerModule } from '@nestjs-modules/mailer'
 import { DatabaseModule } from './database/database.module'
 import { NotificationsModule } from './notifications/notifications.module'
@@ -10,25 +11,37 @@ import { NotificationsModule } from './notifications/notifications.module'
     ConfigModule.forRoot({ isGlobal: true }),
     DatabaseModule,
     NotificationsModule,
-    LoggerModule.forRoot({
-      pinoHttp: {
-        customProps: () => ({
-          context: 'HTTP',
-        }),
-        serializers: {
-          req: (req) => ({
-            method: req.method,
-            url: req.url,
-            body: process.env.NODE_ENV !== 'production' ? req.raw.body : undefined,
-          }),
-          res: (res) => ({
-            statusCode: res.statusCode,
-          }),
-        },
-        transport:
-          process.env.NODE_ENV !== 'production'
-            ? { target: 'pino-pretty', options: { colorize: true } }
-            : undefined,
+    LoggerModule.forRootAsync({
+      useFactory: async () => {
+        const isDev = process.env.NODE_ENV !== 'production'
+        const baseOptions = {
+          customProps: () => ({ context: 'HTTP' }),
+          serializers: {
+            req: (req: { method: string; url: string; raw: { body: unknown } }) => ({
+              method: req.method,
+              url: req.url,
+              body: isDev ? req.raw.body : undefined,
+            }),
+            res: (res: { statusCode: number }) => ({ statusCode: res.statusCode }),
+          },
+        }
+        if (!isDev) {
+          return { pinoHttp: baseOptions }
+        }
+
+        const { createStream } = await (Function('return import("pino-seq")')() as Promise<{
+          createStream: (config: { serverUrl: string }) => NodeJS.WritableStream
+        }>)
+
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const PinoPretty = require('pino-pretty') as (opts: {
+          colorize: boolean
+        }) => NodeJS.WritableStream
+        const streams = pino.multistream([
+          { stream: PinoPretty({ colorize: true }) },
+          { stream: createStream({ serverUrl: process.env.SEQ_URL ?? 'http://localhost:5341' }) },
+        ])
+        return { pinoHttp: [baseOptions, streams] }
       },
     }),
     MailerModule.forRootAsync({

@@ -4,7 +4,7 @@ import { apiClient } from '@/lib/api-client'
 import { API_ROUTES } from '@/lib/api-routes'
 import { logoutSession, setSession } from '@/lib/auth/session'
 
-type PublicLoginResponse = Omit<LoginResponseDto, 'refreshToken'>
+type PublicLoginResponse = { user: LoginResponseDto['user']; csrfToken: string }
 
 export const authApi = {
   createStaff: async (dto: CreateUserDto): Promise<Omit<User, 'passwordHash'>> => {
@@ -17,7 +17,7 @@ export const authApi = {
 
   login: async (dto: LoginDto): Promise<PublicLoginResponse> => {
     const { data } = await apiClient.post<PublicLoginResponse>(API_ROUTES.AUTH.LOGIN, dto)
-    setSession(data.accessToken, data.user)
+    setSession(data.csrfToken, data.user)
     return data
   },
 
