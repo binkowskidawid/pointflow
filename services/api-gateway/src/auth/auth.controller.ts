@@ -14,13 +14,14 @@ import {
 import { AuthService } from './auth.service'
 import { firstValueFrom, Observable } from 'rxjs'
 import { CreateUserDto, LoginDto, LoginResponseDto, UserRole } from '@pointflow/contracts'
-import type { User } from '@pointflow/types'
+import type { User, RequestMetadata } from '@pointflow/types'
 import type { Request, Response } from 'express'
 import { Public } from './public.decorator'
 import { Roles } from './roles.decorator'
 import { RolesGuard } from './roles.guard'
 import { SESSION_COOKIE_NAME, SESSION_COOKIE_PATH, SESSION_TTL_SECONDS } from './session-auth.guard'
 import type { SessionData } from '@pointflow/types'
+import { parseCookie } from '@pointflow/utils'
 
 type RequestWithUser = Request & { user: SessionData }
 
@@ -34,14 +35,11 @@ function buildSessionCookieOptions(ttlSeconds: number) {
   }
 }
 
-function parseCookie(headerValue: string | undefined, cookieName: string): string | null {
-  if (!headerValue) return null
-  const match = headerValue
-    .split(';')
-    .map((p) => p.trim())
-    .find((p) => p.startsWith(`${cookieName}=`))
-  if (!match) return null
-  return decodeURIComponent(match.slice(cookieName.length + 1))
+function extractMetadata(request: Request): RequestMetadata {
+  return {
+    ipAddress: request.ip ?? null,
+    userAgent: request.headers['user-agent'] ?? null,
+  }
 }
 
 @Controller('auth')
@@ -71,24 +69,30 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   async login(
     @Body() dto: LoginDto,
+    @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ): Promise<{ user: LoginResponseDto['user']; csrfToken: string }> {
-    const { csrfToken, sessionId, user } = await firstValueFrom(this.authService.login(dto))
+    const metadata = extractMetadata(request)
+    const { csrfToken, sessionId, user } = await firstValueFrom(
+      this.authService.login(dto, metadata),
+    )
     response.cookie(SESSION_COOKIE_NAME, sessionId, buildSessionCookieOptions(SESSION_TTL_SECONDS))
     return { user, csrfToken }
   }
 
   @Post('logout')
-  @Public()
   @HttpCode(HttpStatus.NO_CONTENT)
   async logout(
-    @Req() request: Request,
+    @Req() request: RequestWithUser,
     @Res({ passthrough: true }) response: Response,
   ): Promise<void> {
     const sessionId = parseCookie(request.headers.cookie, SESSION_COOKIE_NAME)
+    const metadata = extractMetadata(request)
 
     if (sessionId) {
-      await firstValueFrom(this.authService.logout(sessionId), { defaultValue: undefined })
+      await firstValueFrom(this.authService.logout(sessionId, metadata), {
+        defaultValue: undefined,
+      })
     }
 
     response.clearCookie(SESSION_COOKIE_NAME, {
@@ -103,6 +107,10 @@ export class AuthController {
   @Public()
   @HttpCode(HttpStatus.OK)
   async getCsrf(@Req() request: Request): Promise<{ csrfToken: string }> {
+    if (!request.headers['x-requested-with']) {
+      throw new UnauthorizedException('Missing X-Requested-With header')
+    }
+
     const sessionId = parseCookie(request.headers.cookie, SESSION_COOKIE_NAME)
     if (!sessionId) throw new UnauthorizedException('No active session')
 

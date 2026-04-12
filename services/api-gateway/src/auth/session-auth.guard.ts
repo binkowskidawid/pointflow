@@ -5,6 +5,7 @@ import { Inject } from '@nestjs/common'
 import Redis from 'ioredis'
 import { IS_PUBLIC_KEY } from './public.decorator'
 import type { SessionData } from '@pointflow/types'
+import { parseCookie, isValidSessionId } from '@pointflow/utils'
 
 @Injectable()
 export class SessionAuthGuard implements CanActivate {
@@ -27,8 +28,10 @@ export class SessionAuthGuard implements CanActivate {
 
     const sessionId = parseCookie(request.headers['cookie'], SESSION_COOKIE_NAME)
     if (!sessionId) throw new UnauthorizedException('Missing session cookie')
+    if (!isValidSessionId(sessionId)) throw new UnauthorizedException('Invalid session format')
 
-    const raw = await this.redis.get(`session:${sessionId}`)
+    const sessionKey = `session:${sessionId}`
+    const raw = await this.redis.get(sessionKey)
     if (!raw) throw new UnauthorizedException('Session expired or invalid')
 
     const session = JSON.parse(raw) as SessionData
@@ -43,6 +46,9 @@ export class SessionAuthGuard implements CanActivate {
       throw new UnauthorizedException('Invalid CSRF token')
     }
 
+    // Sliding window — refresh TTL on every authenticated request
+    await this.redis.expire(sessionKey, SESSION_TTL_SECONDS)
+
     request.user = session
     return true
   }
@@ -51,13 +57,3 @@ export class SessionAuthGuard implements CanActivate {
 export const SESSION_COOKIE_NAME = 'pointflow_session'
 export const SESSION_COOKIE_PATH = '/api/v1'
 export const SESSION_TTL_SECONDS = 7 * 24 * 60 * 60
-
-function parseCookie(headerValue: string | undefined, cookieName: string): string | null {
-  if (!headerValue) return null
-  const match = headerValue
-    .split(';')
-    .map((p) => p.trim())
-    .find((p) => p.startsWith(`${cookieName}=`))
-  if (!match) return null
-  return decodeURIComponent(match.slice(cookieName.length + 1))
-}

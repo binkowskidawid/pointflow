@@ -18,7 +18,7 @@ import {
   UserRole,
 } from '@pointflow/contracts'
 import { hashPassword, verifyPasswordHash } from '@pointflow/utils'
-import type { User } from '@pointflow/types'
+import type { User, RequestMetadata } from '@pointflow/types'
 import { SessionRepository } from '../session/session.repository'
 import { InjectDatabase } from '../database/database.decorator'
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
@@ -80,7 +80,7 @@ export class AuthService {
     return this.authRepository.findByEmail({ email, tenantId })
   }
 
-  async login(data: LoginDto): Promise<LoginResponseDto> {
+  async login(data: LoginDto, metadata?: RequestMetadata): Promise<LoginResponseDto> {
     const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.identifier)
     let identifier: string
 
@@ -122,6 +122,7 @@ export class AuthService {
         userId: user.id,
         tenantId: user.tenantId,
         eventType: AuthEventType.LOGIN_FAILED,
+        ...metadata,
       })
       throw new UnauthorizedException('Invalid credentials')
     }
@@ -130,12 +131,12 @@ export class AuthService {
       { event: AuthEventType.LOGIN_SUCCESS, userId: user.id, tenantId: data.tenantId },
       'Login successful',
     )
-    return await this.createSession(user)
+    return await this.createSession(user, metadata)
   }
 
-  async logout(sessionId: string): Promise<void> {
+  async logout(sessionId: string, metadata?: RequestMetadata): Promise<void> {
     const session = await this.sessionRepository.getSession(sessionId)
-    await this.sessionRepository.deleteSession(sessionId)
+    await this.sessionRepository.deleteSession(sessionId, session?.userId)
     if (session) {
       this.logger.log({ event: AuthEventType.LOGOUT, userId: session.userId }, 'User logged out')
       await this.writeAuditEvent({
@@ -143,6 +144,7 @@ export class AuthService {
         tenantId: session.tenantId,
         eventType: AuthEventType.LOGOUT,
         sessionId,
+        ...metadata,
       })
     }
   }
@@ -153,7 +155,7 @@ export class AuthService {
     return { csrfToken: session.csrfToken }
   }
 
-  private async createSession(user: User): Promise<LoginResponseDto> {
+  private async createSession(user: User, metadata?: RequestMetadata): Promise<LoginResponseDto> {
     const { sessionId, csrfToken } = await this.sessionRepository.createSession({
       userId: user.id,
       role: user.role,
@@ -164,6 +166,7 @@ export class AuthService {
       tenantId: user.tenantId,
       eventType: AuthEventType.LOGIN_SUCCESS,
       sessionId,
+      ...metadata,
     })
     return {
       sessionId,

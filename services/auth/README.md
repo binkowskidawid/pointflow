@@ -15,10 +15,11 @@ The Auth Service is the central identity provider for PointFlow. It manages user
 ## ✨ Key Responsibilities
 
 - **Identity Provider**: Acts as the single source of truth for user accounts across all tenants.
-- **Session Management**: Creates and destroys stateful Redis sessions (`session:{32-byte-hex}`) with a 7-day TTL.
+- **Session Management**: Creates and destroys stateful Redis sessions (`session:{32-byte-hex}`) with a 7-day sliding-window TTL (renewed on every authenticated request).
+- **Session Limit**: Enforces a maximum of **5 concurrent sessions per user** via a `user_sessions:{userId}` sorted set; the oldest session is automatically revoked when the limit is exceeded.
 - **CSRF Token Issuance**: Generates a per-session `csrfToken` (32-byte hex via `crypto.randomBytes`) returned on login and refreshable via `SESSION.GET_CSRF`.
 - **Password Security**: Handles robust password hashing through the shared Argon2id helper from `@pointflow/utils`.
-- **Auth Audit Log**: Writes best-effort `LOGIN_SUCCESS`, `LOGIN_FAILED`, and `LOGOUT` events to the `auth_events` CockroachDB table via Drizzle ORM.
+- **Auth Audit Log**: Writes best-effort `LOGIN_SUCCESS`, `LOGIN_FAILED`, and `LOGOUT` events to the `auth_events` CockroachDB table via Drizzle ORM; records include `ipAddress` and `userAgent` from the originating HTTP request (propagated via `RequestMetadata` through the TCP chain).
 - **Multi-tenancy**: Ensures strict user isolation per `tenantId` (the same email can exist in different tenants).
 - **Event Producer**: Emits `user.created` events to Kafka to synchronize other services (Read Models).
 
@@ -56,8 +57,8 @@ Remember to run database migrations from the monorepo root (`pnpm run db:migrate
 
 ## 📦 Message Patterns (TCP)
 
-| Pattern                 | Payload               | Description                                                                   |
-| ----------------------- | --------------------- | ----------------------------------------------------------------------------- |
-| `auth.user.login`       | `{ email, password }` | Validates credentials, creates Redis session, returns `sessionId`+`csrfToken` |
-| `auth.session.delete`   | `{ sessionId }`       | Deletes Redis session (logout)                                                |
-| `auth.session.get_csrf` | `{ sessionId }`       | Returns `{ csrfToken }` for the given session                                 |
+| Pattern                 | Payload                                         | Description                                                                   |
+| ----------------------- | ----------------------------------------------- | ----------------------------------------------------------------------------- |
+| `auth.user.login`       | `{ identifier, password, tenantId, metadata? }` | Validates credentials, creates Redis session, returns `sessionId`+`csrfToken` |
+| `auth.session.delete`   | `{ sessionId, metadata? }`                      | Deletes Redis session (logout); `metadata` populates `userAgent`/`ipAddress`  |
+| `auth.session.get_csrf` | `{ sessionId }`                                 | Returns `{ csrfToken }` for the given session                                 |

@@ -32,7 +32,7 @@ PointFlow is a free, open-source, self-hostable loyalty platform for small and m
 
 ```
 Browser (Next.js 16)
-        │ HTTPS + JWT
+        │ HTTPS + session cookie
         ▼
   API Gateway (NestJS 11, port 3001)
   ├── Auth Service    (TCP, port 3003)  ──► Stateful Redis sessions, CSRF, audit log
@@ -73,7 +73,7 @@ pointflow/
 ├── services/
 │   ├── api-gateway/      # Public HTTP entry point (NestJS 11, port 3001)
 │   ├── loyalty-engine/   # Points & tiers logic (NestJS TCP, port 3002)
-│   ├── auth/             # JWT authentication (NestJS, port 3003)
+│   ├── auth/             # Stateful session auth (NestJS, port 3003)
 │   ├── notifications/    # Email delivery (NestJS Kafka consumer)
 │   └── analytics/        # Statistics & reporting (NestJS HTTP + Kafka)
 ├── packages/

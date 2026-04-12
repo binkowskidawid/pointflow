@@ -2,7 +2,7 @@ import { Controller } from '@nestjs/common'
 import { AuthService } from './auth.service'
 import { AUTH_MESSAGES, CreateUserDto, LoginDto, LoginResponseDto } from '@pointflow/contracts'
 import { MessagePattern, Payload } from '@nestjs/microservices'
-import type { User } from '@pointflow/types'
+import type { User, RequestMetadata } from '@pointflow/types'
 
 @Controller('auth')
 export class AuthController {
@@ -24,13 +24,15 @@ export class AuthController {
   }
 
   @MessagePattern(AUTH_MESSAGES.USER.LOGIN)
-  async login(@Payload() data: LoginDto): Promise<LoginResponseDto> {
-    return this.authService.login(data)
+  async login(
+    @Payload() data: LoginDto & { metadata?: RequestMetadata },
+  ): Promise<LoginResponseDto> {
+    return this.authService.login(data, data.metadata)
   }
 
   @MessagePattern(AUTH_MESSAGES.SESSION.DELETE)
-  async logout(@Payload() data: { sessionId: string }): Promise<void> {
-    return this.authService.logout(data.sessionId)
+  async logout(@Payload() data: { sessionId: string; metadata?: RequestMetadata }): Promise<void> {
+    return this.authService.logout(data.sessionId, data.metadata)
   }
 
   @MessagePattern(AUTH_MESSAGES.SESSION.GET_CSRF)

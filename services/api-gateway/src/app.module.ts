@@ -12,6 +12,8 @@ const SENSITIVE_FIELDS = [
   'passwordHash',
   'token',
   'refreshToken',
+  'csrfToken',
+  'sessionId',
   'secret',
   'twoFactorSecret',
 ]

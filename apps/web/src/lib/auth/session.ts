@@ -74,6 +74,7 @@ export async function bootstrapSession(): Promise<void> {
     const response = await fetch(`${AUTH_BASE_URL}${API_ROUTES.AUTH.CSRF}`, {
       method: 'GET',
       credentials: 'include',
+      headers: { 'X-Requested-With': 'pointflow' },
     })
 
     if (!response.ok) {
@@ -103,16 +104,24 @@ export async function bootstrapSession(): Promise<void> {
 
 export async function logoutSession(): Promise<void> {
   try {
+    const csrfToken = getCsrfToken()
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+    if (csrfToken) {
+      headers['X-CSRF-Token'] = csrfToken
+    }
     const response = await fetch(`${AUTH_BASE_URL}${API_ROUTES.AUTH.LOGOUT}`, {
       method: 'POST',
       credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
     })
-    if (!response.ok) {
+    if (!response.ok && response.status !== 401) {
       throw new Error(`Logout failed with status ${response.status}`)
     }
-    clearSession()
   } catch (error) {
-    throw new Error('Failed to logout', { cause: error })
+    if (process.env.NODE_ENV === 'development') {
+      console.warn('[Auth] Logout request failed — clearing local session', error)
+    }
+  } finally {
+    clearSession()
   }
 }

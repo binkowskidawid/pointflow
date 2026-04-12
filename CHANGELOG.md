@@ -11,6 +11,17 @@ PointFlow adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Security
 
+- **[HIGH] Logout endpoint now requires active session** — removed `@Public()` from `POST /auth/logout`; unauthenticated callers receive `401` instead of being able to evict arbitrary sessions via a session ID
+- **[HIGH] GET /csrf hardened with `X-Requested-With` check** — browser passive requests (navigations, `<img>` prefetch) can no longer trigger CSRF token issuance; header `X-Requested-With: pointflow` is required
+- **[HIGH] sessionId validated against regex before Redis lookup** — `^[a-f0-9]{64}$` applied in `SessionAuthGuard` and `cookie.util.ts`; malformed values are rejected without touching Redis (prevents potential key injection)
+- **[HIGH] `ipAddress` and `userAgent` now captured in auth_events audit log** — `RequestMetadata` propagated through the full chain: HTTP request → API Gateway → TCP message → Auth Service → `auth_events` CockroachDB table; previously always `null`
+- **[MEDIUM] Sliding window session TTL** — `SessionAuthGuard` calls `redis.expire(sessionKey, 604800)` on every successful authenticated request; idle sessions still expire after 7 days, but active sessions renew automatically
+- **[MEDIUM] Max 5 concurrent sessions per user** — `SessionRepository` maintains a `user_sessions:{userId}` sorted set (score = creation timestamp); when the limit is exceeded the oldest session is automatically revoked; prevents unbounded session accumulation
+- **[MEDIUM] Frontend logout sends `X-CSRF-Token` header** — `logoutSession()` in `apps/web` now fetches the stored token and includes it in the `DELETE /auth/logout` request; `clearSession()` always runs in `finally` for resilience
+- **[MEDIUM] `SessionData` type unified in `@pointflow/types`** — removed local duplicate in `session.repository.ts`; single source of truth exported from the shared types package
+- **[LOW] `csrfToken` and `sessionId` added to Pino redaction list** — both values are now masked as `[REDACTED]` in all log output across API Gateway
+- **[LOW] `parseCookie` extracted to shared `cookie.util.ts`** — eliminated duplication between `SessionAuthGuard` and `auth.controller.ts`; both helpers (`parseCookie`, `isValidSessionId`) tested from a single location
+
 - **[CRITICAL] Replaced stateless JWT auth with stateful Redis session auth** — `accessToken`/`refreshToken` removed entirely; login now stores a session in Redis (key `session:{32-byte-hex}`, TTL 7 days) and returns a `csrfToken` in the response body; session cookie `pointflow_session` is HttpOnly + SameSite=strict; revocation is immediate (delete Redis key)
 - **[HIGH] Added CSRF double-submit cookie protection** — `SessionAuthGuard` in API Gateway performs `timingSafeEqual(csrfFromRedis, csrfFromHeader)`; constant-time comparison eliminates timing oracle attacks
 - **[HIGH] Added auth event audit log** — `auth_events` table in CockroachDB (Drizzle ORM) records `LOGIN_SUCCESS`, `LOGIN_FAILED`, and `LOGOUT` events with `userId`, `tenantId`, `ipAddress`, `userAgent`, `sessionId`; writes are best-effort (never block the main request)
