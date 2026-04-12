@@ -5,8 +5,10 @@ export const AUTH_MESSAGES = {
     GET_ALL: 'auth.user.get_all',
     FIND_BY_EMAIL: 'auth.user.find_by_email',
     LOGIN: 'auth.user.login',
-    REFRESH: 'auth.user.refresh',
-    LOGOUT: 'auth.user.logout',
+  },
+  SESSION: {
+    DELETE: 'auth.session.delete',
+    GET_CSRF: 'auth.session.get_csrf',
   },
   INTERNAL: {
     PING: 'auth.internal.ping',

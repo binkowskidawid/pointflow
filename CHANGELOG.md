@@ -11,7 +11,30 @@ PointFlow adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Security
 
-- **[CRITICAL] Customer Portal — phone number moved from URL querystring to POST body** — `GET /public/loyalty/card-status?phone=...` replaced with `POST /public/loyalty/card-status` with `@Body()`; phone (PII) no longer appears in server logs, browser history, Referer headers, or analytics pipelines
+- **[CRITICAL] Replaced stateless JWT auth with stateful Redis session auth** — `accessToken`/`refreshToken` removed entirely; login now stores a session in Redis (key `session:{32-byte-hex}`, TTL 7 days) and returns a `csrfToken` in the response body; session cookie `pointflow_session` is HttpOnly + SameSite=strict; revocation is immediate (delete Redis key)
+- **[HIGH] Added CSRF double-submit cookie protection** — `SessionAuthGuard` in API Gateway performs `timingSafeEqual(csrfFromRedis, csrfFromHeader)`; constant-time comparison eliminates timing oracle attacks
+- **[HIGH] Added auth event audit log** — `auth_events` table in CockroachDB (Drizzle ORM) records `LOGIN_SUCCESS`, `LOGIN_FAILED`, and `LOGOUT` events with `userId`, `tenantId`, `ipAddress`, `userAgent`, `sessionId`; writes are best-effort (never block the main request)
+
+### Added
+
+- **Seq structured log viewer** — `datalust/seq:latest` single container in `infrastructure/docker-compose.yml`; UI at `http://localhost:5340`, CLEF ingestion at `http://localhost:5341`; `SEQ_URL` added to `turbo.json globalEnv`
+- **`pino-seq` transport in all 4 NestJS services** — `api-gateway`, `auth`, `loyalty-engine`, and `notifications` stream structured JSON logs to Seq via `pino.multistream`; pino-pretty stream retained for local terminal output; ESM-only `pino-seq` loaded via `Function('return import("pino-seq")')()` to survive TypeScript CJS transpilation
+- **`SessionRepository`** (`services/auth/src/session/session.repository.ts`) — creates, retrieves, and deletes Redis sessions; `sessionId` and `csrfToken` generated with `crypto.randomBytes(32).toString('hex')`
+- **`SessionAuthGuard`** (`services/api-gateway/src/auth/session-auth.guard.ts`) — replaces `JwtAuthGuard`; reads `pointflow_session` cookie, fetches session from Redis, validates `X-CSRF-Token` header; respects `@Public()` decorator via `Reflector`
+- **`RedisModule`** (`services/api-gateway/src/redis/redis.module.ts`) — `@Global()` ioredis client module for API Gateway, mirroring auth service Redis configuration
+- **`auth-events` Drizzle schema** — new table added to `packages/drizzle-schemas/src/auth-events.schema.ts` and exported from package index
+- **`SESSION.DELETE` and `SESSION.GET_CSRF` message patterns** — added to `AUTH_MESSAGES` in `@pointflow/contracts`
+
+### Removed
+
+- **Stateless JWT token issuance** — `JwtModule`, `TokenRepository`, Redis refresh token store, `AUTH_REFRESH_SECRET`, `AUTH_REFRESH_TOKEN_TTL_SECONDS` removed from auth service
+- **`/api/v1/auth/refresh` endpoint** — no longer needed; session lifetime managed via Redis TTL
+- **`PassportModule`, `JwtStrategy`, `JwtAuthGuard`** — removed from API Gateway; replaced by `SessionAuthGuard`
+- **`accessToken` and `refreshToken`** — removed from `LoginResponseDto` in `@pointflow/contracts`; replaced by `sessionId` + `csrfToken`
+- **`USER.REFRESH` and `USER.LOGOUT` message patterns** — removed from `AUTH_MESSAGES`
+
+### [CRITICAL] Customer Portal — phone number moved from URL querystring to POST body\*\* — `GET /public/loyalty/card-status?phone=...` replaced with `POST /public/loyalty/card-status` with `@Body()`; phone (PII) no longer appears in server logs, browser history, Referer headers, or analytics pipelines
+
 - **[CRITICAL] Added `CheckCardStatusDto` validation on public portal endpoint** — `@IsString @MinLength` guards via `class-validator` ensure malformed requests return `400` instead of an unhandled `TypeError` with stack trace in the `500` response body
 - **[CRITICAL] Removed `passwordHash`, `twoFactorSecret`, `twoFactorEnabled` from `UserCreatedEvent`** — sensitive fields no longer published to Kafka or stored in downstream service databases (`loyalty-engine`, `notifications`); services use a `PASSWORD_HASH_PLACEHOLDER` sentinel for required NOT NULL columns
 - **[CRITICAL] Fixed IDOR in loyalty endpoints** — `tenantId` extracted exclusively from JWT payload; request-supplied tenant values ignored entirely

@@ -16,14 +16,16 @@ Instead of authenticating and parsing requests in every downstream microservice,
 
 - **Single Entry Point**: Exposes a unified REST API (`/api/v1`) to the web clients.
 - **Request Validation**: Sanitizes and validates incoming payloads using `class-validator` before they reach the core system.
-- **Authentication Gateway**: Verifies JWT tokens and manages session states, proxying auth tasks to the Auth service.
+- **Authentication Gateway**: Validates stateful Redis sessions via `SessionAuthGuard` (reads `pointflow_session` HttpOnly cookie, verifies `X-CSRF-Token` header with `timingSafeEqual`), proxying auth tasks to the Auth service.
 - **Protocol Translation**: Translates incoming HTTP/REST requests into internal TCP microservice messages using `@nestjs/microservices`.
 - **Centralized Logging**: Implements enterprise-grade JSON logging (`nestjs-pino`) to trace the ingress traffic safely.
 
 ## 🛠️ Tech Stack
 
 - **Framework**: NestJS 11
-- **Logging**: Pino HTTP (`nestjs-pino`)
+- **Session Guard**: `SessionAuthGuard` — ioredis + `timingSafeEqual` CSRF check
+- **Session Store**: Redis (ioredis) via `RedisModule` (`@Global()`)
+- **Logging**: Pino HTTP (`nestjs-pino`) with pino-seq transport → Seq log viewer
 - **Validation**: `class-validator` & `class-transformer`
 - **Transport Strategy**: TCP Microservices Client
 

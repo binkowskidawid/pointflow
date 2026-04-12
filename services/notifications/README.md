@@ -28,7 +28,7 @@ Operating purely as a backend consumer, this service guarantees delivery and rob
 - **Database**: CockroachDB v25.2.x (Dedicated `pf_notifications` schema isolation)
 - **ORM**: Drizzle ORM `0.45.x` with Postgres.js driver
 - **Mailing**: `nodemailer`
-- **Logging**: Pino (`nestjs-pino`)
+- **Logging**: Pino (`nestjs-pino`) with pino-seq transport → Seq log viewer
 
 ## 🏗️ Development
 

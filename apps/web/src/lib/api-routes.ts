@@ -9,8 +9,8 @@ export const API_ROUTES = {
   AUTH: {
     CREATE_STAFF: '/auth/register',
     LOGIN: '/auth/login',
-    REFRESH: '/auth/refresh',
     LOGOUT: '/auth/logout',
+    CSRF: '/auth/csrf',
     ME: '/auth/me',
     PING: '/auth/ping',
   },

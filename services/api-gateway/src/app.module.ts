@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config'
 import { LoggerModule } from 'nestjs-pino'
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler'
 import { APP_GUARD } from '@nestjs/core'
+import pino from 'pino'
 import { LoyaltyModule } from './loyalty/loyalty.module'
 import { AuthModule } from './auth/auth.module'
 
@@ -33,27 +34,38 @@ function redactBody(body: unknown): unknown {
         limit: 100,
       },
     ]),
-    LoggerModule.forRoot({
-      pinoHttp: {
-        customProps: () => ({
-          context: 'HTTP',
-        }),
-        serializers: {
-          req: (req) => ({
-            method: req.method,
-            url: req.url,
-            body: process.env.NODE_ENV !== 'production' ? redactBody(req.raw.body) : undefined,
-          }),
-          res: (res) => ({
-            statusCode: res.statusCode,
-          }),
-        },
-        transport:
-          process.env.NODE_ENV !== 'production'
-            ? { target: 'pino-pretty', options: { colorize: true } }
-            : undefined,
+    LoggerModule.forRootAsync({
+      useFactory: async () => {
+        const isDev = process.env.NODE_ENV !== 'production'
+        const baseOptions = {
+          customProps: () => ({ context: 'HTTP' }),
+          serializers: {
+            req: (req: { method: string; url: string; raw: { body: unknown } }) => ({
+              method: req.method,
+              url: req.url,
+              body: isDev ? redactBody(req.raw.body) : undefined,
+            }),
+            res: (res: { statusCode: number }) => ({ statusCode: res.statusCode }),
+          },
+        }
+        if (!isDev) {
+          return { pinoHttp: baseOptions, forRoutes: ['*path'] }
+        }
+
+        const { createStream } = await (Function('return import("pino-seq")')() as Promise<{
+          createStream: (config: { serverUrl: string }) => NodeJS.WritableStream
+        }>)
+
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const PinoPretty = require('pino-pretty') as (opts: {
+          colorize: boolean
+        }) => NodeJS.WritableStream
+        const streams = pino.multistream([
+          { stream: PinoPretty({ colorize: true }) },
+          { stream: createStream({ serverUrl: process.env.SEQ_URL ?? 'http://localhost:5341' }) },
+        ])
+        return { pinoHttp: [baseOptions, streams], forRoutes: ['*path'] }
       },
-      forRoutes: ['*path'],
     }),
     LoyaltyModule,
     AuthModule,

@@ -104,6 +104,21 @@ services:
       timeout: 3s
       retries: 5
 
+  # Seq — structured log viewer. UI: http://localhost:5340
+  # No auth in dev (SEQ_FIRSTRUN_NOAUTHENTICATION=True). Add API key in production.
+  seq:
+    image: datalust/seq:latest
+    container_name: pointflow-seq
+    ports:
+      - "127.0.0.1:5340:80" # UI
+      - "127.0.0.1:5341:5341" # ingestion-only port (no API access)
+    environment:
+      ACCEPT_EULA: "Y"
+      SEQ_FIRSTRUN_NOAUTHENTICATION: "True"
+    volumes:
+      - seq-data:/data
+
 volumes:
   cockroach-data:
   kafka_data:
+  seq-data:

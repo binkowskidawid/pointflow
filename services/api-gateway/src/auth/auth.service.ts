@@ -20,12 +20,12 @@ export class AuthService {
     return this.client.send(AUTH_MESSAGES.USER.LOGIN, dto)
   }
 
-  refresh(refreshToken: string): Observable<LoginResponseDto> {
-    return this.client.send(AUTH_MESSAGES.USER.REFRESH, { refreshToken })
+  logout(sessionId: string): Observable<void> {
+    return this.client.send(AUTH_MESSAGES.SESSION.DELETE, { sessionId })
   }
 
-  logout(refreshToken: string): Observable<void> {
-    return this.client.send(AUTH_MESSAGES.USER.LOGOUT, { refreshToken })
+  getCsrf(sessionId: string): Observable<{ csrfToken: string } | null> {
+    return this.client.send(AUTH_MESSAGES.SESSION.GET_CSRF, { sessionId })
   }
 
   pingAuth(): Observable<string> {

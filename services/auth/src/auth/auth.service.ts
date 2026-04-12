@@ -19,18 +19,13 @@ import {
 } from '@pointflow/contracts'
 import { hashPassword, verifyPasswordHash } from '@pointflow/utils'
 import type { User } from '@pointflow/types'
-import { JwtService } from '@nestjs/jwt'
-import { TokenRepository } from '../token/token.repository'
-
-type SessionPayload = {
-  sub: string
-  role: string
-  tenantId: string
-}
-
-type RefreshTokenPayload = {
-  sub: string
-}
+import { SessionRepository } from '../session/session.repository'
+import { InjectDatabase } from '../database/database.decorator'
+import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
+import type * as schema from '@pointflow/drizzle-schemas'
+import { authEvents } from '@pointflow/drizzle-schemas'
+import { AuthEventType } from '@pointflow/contracts'
+import type { AuthEvent } from '@pointflow/types'
 
 @Injectable()
 export class AuthService {
@@ -39,10 +34,8 @@ export class AuthService {
   constructor(
     private readonly authRepository: AuthRepository,
     @Inject('KAFKA_SERVICE') private readonly kafkaClient: ClientKafka,
-    private readonly tokenRepository: TokenRepository,
-    private readonly jwtService: JwtService,
-    @Inject('AUTH_REFRESH_SECRET') private readonly refreshTokenSecret: string,
-    @Inject('AUTH_REFRESH_TOKEN_TTL_SECONDS') private readonly refreshTokenTtlSeconds: number,
+    private readonly sessionRepository: SessionRepository,
+    @InjectDatabase() private readonly db: PostgresJsDatabase<typeof schema>,
   ) {}
 
   async onModuleInit() {
@@ -125,70 +118,57 @@ export class AuthService {
         },
         'Login failed: invalid password',
       )
+      await this.writeAuditEvent({
+        userId: user.id,
+        tenantId: user.tenantId,
+        eventType: AuthEventType.LOGIN_FAILED,
+      })
       throw new UnauthorizedException('Invalid credentials')
     }
 
     this.logger.log(
-      { event: 'LOGIN_SUCCESS', userId: user.id, tenantId: data.tenantId },
+      { event: AuthEventType.LOGIN_SUCCESS, userId: user.id, tenantId: data.tenantId },
       'Login successful',
     )
     return await this.createSession(user)
   }
 
-  async refresh(refreshToken: string): Promise<LoginResponseDto> {
-    const payload = this.verifyRefreshToken(refreshToken)
-    const user = await this.authRepository.findById(payload.sub)
-
-    if (!user) {
-      throw new UnauthorizedException('Invalid refresh token - user not found')
+  async logout(sessionId: string): Promise<void> {
+    const session = await this.sessionRepository.getSession(sessionId)
+    await this.sessionRepository.deleteSession(sessionId)
+    if (session) {
+      this.logger.log({ event: AuthEventType.LOGOUT, userId: session.userId }, 'User logged out')
+      await this.writeAuditEvent({
+        userId: session.userId,
+        tenantId: session.tenantId,
+        eventType: AuthEventType.LOGOUT,
+        sessionId,
+      })
     }
-
-    const wasValid = await this.tokenRepository.getAndDelete(user.id, refreshToken)
-
-    if (!wasValid) {
-      this.logger.warn(
-        { event: 'TOKEN_REFRESH_FAILED', reason: 'revoked', userId: user.id },
-        'Refresh token revoked',
-      )
-      throw new UnauthorizedException('Refresh token has been revoked')
-    }
-
-    this.logger.log({ event: 'TOKEN_REFRESH', userId: user.id }, 'Token refreshed')
-    return await this.createSession(user)
   }
 
-  async logout(refreshToken: string): Promise<void> {
-    try {
-      const payload = this.verifyRefreshToken(refreshToken)
-      await this.tokenRepository.delete(payload.sub, refreshToken)
-      this.logger.log({ event: 'LOGOUT', userId: payload.sub }, 'User logged out')
-    } catch {
-      // Invalid/expired token — logout is best-effort, silently discard
-    }
+  async getCsrfToken(sessionId: string): Promise<{ csrfToken: string } | null> {
+    const session = await this.sessionRepository.getSession(sessionId)
+    if (!session) return null
+    return { csrfToken: session.csrfToken }
   }
 
   private async createSession(user: User): Promise<LoginResponseDto> {
-    const payload = this.createSessionPayload(user)
-    // Refresh token carries only `sub` — minimise exposure if the token is leaked
-    const refreshToken = this.jwtService.sign({ sub: user.id } satisfies RefreshTokenPayload, {
-      secret: this.refreshTokenSecret,
-      expiresIn: this.refreshTokenTtlSeconds,
-    })
-
-    await this.tokenRepository.storeRefreshToken(user.id, refreshToken, this.refreshTokenTtlSeconds)
-
-    return {
-      accessToken: this.jwtService.sign(payload),
-      refreshToken,
-      user: this.toLoginUser(user),
-    }
-  }
-
-  private createSessionPayload(user: User): SessionPayload {
-    return {
-      sub: user.id,
+    const { sessionId, csrfToken } = await this.sessionRepository.createSession({
+      userId: user.id,
       role: user.role,
       tenantId: user.tenantId,
+    })
+    await this.writeAuditEvent({
+      userId: user.id,
+      tenantId: user.tenantId,
+      eventType: AuthEventType.LOGIN_SUCCESS,
+      sessionId,
+    })
+    return {
+      sessionId,
+      csrfToken,
+      user: this.toLoginUser(user),
     }
   }
 
@@ -210,14 +190,11 @@ export class AuthService {
     return role
   }
 
-  private verifyRefreshToken(refreshToken: string): RefreshTokenPayload {
+  private async writeAuditEvent(data: Omit<AuthEvent, 'id' | 'createdAt'>): Promise<void> {
     try {
-      return this.jwtService.verify<RefreshTokenPayload>(refreshToken, {
-        secret: this.refreshTokenSecret,
-      })
-    } catch {
-      this.logger.debug('Refresh token verification failed')
-      throw new UnauthorizedException('Invalid refresh token')
+      await this.db.insert(authEvents).values(data)
+    } catch (err) {
+      this.logger.error({ event: 'AUDIT_LOG_ERROR', err }, 'Failed to write audit event')
     }
   }
 }

@@ -23,7 +23,7 @@ PointFlow is a free, open-source, self-hostable loyalty platform for small and m
 - 🔔 **Real-time Notifications** — email alerts on points earned and tier changes
 - 📊 **Analytics Dashboard** — visit history, point balances, and tier distribution
 - 👤 **Customer Portal** — self-service portal for customers to track their rewards
-- 🔐 **JWT Auth** — stateless authentication with per-tenant isolation and role-based staff access
+- 🔐 **Session Auth** — stateful Redis sessions (7-day TTL) with per-session CSRF token (`X-CSRF-Token` header), per-tenant user isolation, and role-based staff access; session revocation is immediate
 - 🛡️ **Security Hardened** — OWASP Top 10 audit complete: Helmet, rate limiting, account lockout, structured audit logging, cryptographic card code generation
 - 🐘 **Event-Driven Core** — built on Apache Kafka 4.2 KRaft (no Zookeeper!)
 - 🚀 **Self-hosted** — single `docker compose up` to run the entire stack
@@ -35,7 +35,7 @@ Browser (Next.js 16)
         │ HTTPS + JWT
         ▼
   API Gateway (NestJS 11, port 3001)
-  ├── Auth Service    (TCP, port 3003)  ──► JWT, refresh tokens, RBAC
+  ├── Auth Service    (TCP, port 3003)  ──► Stateful Redis sessions, CSRF, audit log
   ├── Loyalty Engine  (TCP, port 3002)  ──► Kafka 4.2 KRaft
   └── Analytics       (HTTP + Kafka, port 3004)
                                               │
@@ -112,7 +112,7 @@ pnpm install
 docker compose -f infrastructure/docker-compose.yml up -d
 ```
 
-This starts: CockroachDB (pf_loyalty and pf_notifications databases), Kafka 4.2 KRaft, MailHog (local email), and Kafka UI.
+This starts: CockroachDB (pf_loyalty and pf_notifications databases), Kafka 4.2 KRaft, MailHog (local email), Kafka UI, and Seq (structured log viewer).
 
 Because PointFlow uses isolated microservices, each app and service relies on its own scoped environment configurations to ensure decoupling.
 
@@ -168,6 +168,7 @@ pnpm run dev
 | Kafka UI        | <http://localhost:8090> |
 | CockroachDB UI  | <http://localhost:8080> |
 | MailHog         | <http://localhost:8025> |
+| Seq (logs)      | <http://localhost:5340> |
 
 ## 🗺️ Roadmap
 
@@ -180,9 +181,11 @@ pnpm run dev
 - [x] **Stage 2** — API Gateway + TCP Internal Communication
 - [x] **Stage 2** — Notifications Service (Kafka Consumer)
 - [x] **Stage 2** — Auth Service (Registration Flow & Validation)
-- [x] **Stage 2** — Auth Service (Login & JWT Tokens + Frontend Auth Flow)
+- [x] **Stage 2** — Auth Service (Login & Stateful Sessions + CSRF + Frontend Auth Flow)
 - [x] **Stage 2** — Auth Service (RBAC + tenant-aware dashboard flows)
 - [x] **Stage 2** — Security hardening (OWASP Top 10 audit, Phases 1–4 complete)
+- [x] **Stage 2** — Stateless JWT → Stateful Redis session auth + CSRF double-submit protection
+- [x] **Stage 2** — Structured log aggregation (Seq + pino-seq across all services)
 - [x] **Stage 3** — Customer Portal (self-service, no login required)
 - [ ] **Stage 3** — Analytics Service
 - [ ] **Stage 3** — v1.0.0 release with `quickstart.sh`

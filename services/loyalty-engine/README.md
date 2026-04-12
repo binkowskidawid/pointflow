@@ -28,7 +28,7 @@ By operating purely within the isolated backend network (via TCP), it ensures th
 - **Database**: CockroachDB v25.2.x
 - **ORM**: Drizzle ORM `0.45.x` with Postgres.js driver
 - **Message Broker integration**: Kafka 4.2 KRaft (Producer & Consumer)
-- **Logging**: Pino (`nestjs-pino`)
+- **Logging**: Pino (`nestjs-pino`) with pino-seq transport → Seq log viewer
 
 ## 🏗️ Development
 

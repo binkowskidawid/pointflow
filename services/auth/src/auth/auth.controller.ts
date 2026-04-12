@@ -28,13 +28,13 @@ export class AuthController {
     return this.authService.login(data)
   }
 
-  @MessagePattern(AUTH_MESSAGES.USER.REFRESH)
-  async refresh(@Payload() data: { refreshToken: string }): Promise<LoginResponseDto> {
-    return this.authService.refresh(data.refreshToken)
+  @MessagePattern(AUTH_MESSAGES.SESSION.DELETE)
+  async logout(@Payload() data: { sessionId: string }): Promise<void> {
+    return this.authService.logout(data.sessionId)
   }
 
-  @MessagePattern(AUTH_MESSAGES.USER.LOGOUT)
-  async logout(@Payload() data: { refreshToken: string }): Promise<void> {
-    return this.authService.logout(data.refreshToken)
+  @MessagePattern(AUTH_MESSAGES.SESSION.GET_CSRF)
+  async getCsrf(@Payload() data: { sessionId: string }): Promise<{ csrfToken: string } | null> {
+    return this.authService.getCsrfToken(data.sessionId)
   }
 }
