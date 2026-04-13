@@ -3,7 +3,7 @@ import { randomBytes } from 'crypto'
 import Redis from 'ioredis'
 import type { SessionData } from '@pointflow/types'
 
-const SESSION_TTL_SECONDS = 7 * 24 * 60 * 60
+const SESSION_TTL_SECONDS = 60 * 60
 const MAX_SESSIONS_PER_USER = 5
 
 @Injectable()
@@ -12,13 +12,16 @@ export class SessionRepository {
 
   constructor(@Inject('REDIS_CLIENT') private readonly redis: Redis) {}
 
-  async createSession(data: Omit<SessionData, 'csrfToken'>): Promise<{
+  async createSession(
+    data: Omit<SessionData, 'csrfToken' | 'createdAt' | 'csrfRotatedAt'>,
+  ): Promise<{
     sessionId: string
     csrfToken: string
   }> {
     const sessionId = randomBytes(32).toString('hex')
     const csrfToken = randomBytes(32).toString('hex')
-    const sessionData: SessionData = { ...data, csrfToken }
+    const now = Date.now()
+    const sessionData: SessionData = { ...data, csrfToken, createdAt: now, csrfRotatedAt: now }
 
     const pipeline = this.redis.pipeline()
     pipeline.set(this.buildKey(sessionId), JSON.stringify(sessionData), 'EX', SESSION_TTL_SECONDS)
@@ -44,6 +47,19 @@ export class SessionRepository {
       pipeline.zrem(this.buildUserSessionsKey(userId), sessionId)
     }
     await pipeline.exec()
+  }
+
+  async rotateCsrfToken(sessionId: string): Promise<{ csrfToken: string } | null> {
+    const raw = await this.redis.get(this.buildKey(sessionId))
+    if (!raw) return null
+    const csrfToken = randomBytes(32).toString('hex')
+    const updated: SessionData = {
+      ...(JSON.parse(raw) as SessionData),
+      csrfToken,
+      csrfRotatedAt: Date.now(),
+    }
+    await this.redis.set(this.buildKey(sessionId), JSON.stringify(updated), 'KEEPTTL')
+    return { csrfToken }
   }
 
   private async enforceSessionLimit(userId: string): Promise<void> {

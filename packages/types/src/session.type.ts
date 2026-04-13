@@ -3,4 +3,6 @@ export interface SessionData {
   role: string
   tenantId: string
   csrfToken: string
+  createdAt: number
+  csrfRotatedAt: number
 }

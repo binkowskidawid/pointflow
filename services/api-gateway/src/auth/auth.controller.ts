@@ -19,7 +19,11 @@ import type { Request, Response } from 'express'
 import { Public } from './public.decorator'
 import { Roles } from './roles.decorator'
 import { RolesGuard } from './roles.guard'
-import { SESSION_COOKIE_NAME, SESSION_COOKIE_PATH, SESSION_TTL_SECONDS } from './session-auth.guard'
+import {
+  SESSION_COOKIE_NAME,
+  SESSION_COOKIE_PATH,
+  MAX_SESSION_AGE_SECONDS,
+} from './session-auth.guard'
 import type { SessionData } from '@pointflow/types'
 import { parseCookie } from '@pointflow/utils'
 
@@ -76,7 +80,11 @@ export class AuthController {
     const { csrfToken, sessionId, user } = await firstValueFrom(
       this.authService.login(dto, metadata),
     )
-    response.cookie(SESSION_COOKIE_NAME, sessionId, buildSessionCookieOptions(SESSION_TTL_SECONDS))
+    response.cookie(
+      SESSION_COOKIE_NAME,
+      sessionId,
+      buildSessionCookieOptions(MAX_SESSION_AGE_SECONDS),
+    )
     return { user, csrfToken }
   }
 
