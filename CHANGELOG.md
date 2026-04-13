@@ -11,6 +11,13 @@ PointFlow adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Security
 
+- **[HIGH] CSRF token rotated automatically every hour** — `SessionAuthGuard` checks `csrfRotatedAt`; if older than 1 hour, generates new `randomBytes(32)` token, persists it with `KEEPTTL` (preserving remaining session TTL), and returns the new value in the `X-CSRF-Token` response header; frontend must read this header and update its stored token
+- **[HIGH] Absolute session age cap of 7 days** — `SessionData` now stores `createdAt` (Unix ms, set once at login); `SessionAuthGuard` rejects and deletes any session where `Date.now() - createdAt > 7 days`, regardless of sliding-window activity; prevents indefinitely-lived sessions for continuously active users
+- **[MEDIUM] Session inactivity timeout reduced from 7 days to 1 hour** — Redis `SESSION_TTL_SECONDS` changed to `3600`; idle sessions now expire after 1 hour of inactivity; cookie `maxAge` remains 7 days (`MAX_SESSION_AGE_SECONDS`) so the browser does not purge the cookie prematurely
+- **[MEDIUM] Sliding window now updates `user_sessions` sorted set score atomically** — `SessionAuthGuard` uses a Redis pipeline to run `EXPIRE` + `ZADD user_sessions:{userId} <now> <sessionId>` on every authenticated request; `enforceSessionLimit` evicts truly inactive sessions instead of the oldest-by-creation sessions
+- **[MEDIUM] `rotateCsrfToken` updates `csrfRotatedAt` timestamp** — `SessionRepository.rotateCsrfToken` sets `csrfRotatedAt: Date.now()` in the session payload alongside the new token; prevents re-rotation on every request after the first rotation
+- **[LOW] `SessionData` extended with `createdAt` and `csrfRotatedAt` fields** — `packages/types` `SessionData` interface updated; `createSession` parameter type narrowed to `Omit<SessionData, 'csrfToken' | 'createdAt' | 'csrfRotatedAt'>` — repository is the single source of these timestamps
+
 - **[HIGH] Logout endpoint now requires active session** — removed `@Public()` from `POST /auth/logout`; unauthenticated callers receive `401` instead of being able to evict arbitrary sessions via a session ID
 - **[HIGH] GET /csrf hardened with `X-Requested-With` check** — browser passive requests (navigations, `<img>` prefetch) can no longer trigger CSRF token issuance; header `X-Requested-With: pointflow` is required
 - **[HIGH] sessionId validated against regex before Redis lookup** — `^[a-f0-9]{64}$` applied in `SessionAuthGuard` and `cookie.util.ts`; malformed values are rejected without touching Redis (prevents potential key injection)

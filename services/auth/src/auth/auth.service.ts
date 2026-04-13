@@ -150,9 +150,7 @@ export class AuthService {
   }
 
   async getCsrfToken(sessionId: string): Promise<{ csrfToken: string } | null> {
-    const session = await this.sessionRepository.getSession(sessionId)
-    if (!session) return null
-    return { csrfToken: session.csrfToken }
+    return this.sessionRepository.rotateCsrfToken(sessionId)
   }
 
   private async createSession(user: User, metadata?: RequestMetadata): Promise<LoginResponseDto> {

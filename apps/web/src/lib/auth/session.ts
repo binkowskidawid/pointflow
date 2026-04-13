@@ -83,7 +83,7 @@ export async function bootstrapSession(): Promise<void> {
     }
 
     const { csrfToken } = (await response.json()) as { csrfToken: string }
-    // GET /csrf does not return user — refetch /me to populate user
+
     const meResponse = await fetch(`${AUTH_BASE_URL}${API_ROUTES.AUTH.ME}`, {
       method: 'GET',
       credentials: 'include',
