@@ -19,7 +19,8 @@ Instead of authenticating and parsing requests in every downstream microservice,
 - **Authentication Gateway**: Validates stateful Redis sessions via `SessionAuthGuard`:
   - reads `pointflow_session` HttpOnly cookie; rejects values not matching `^[a-f0-9]{64}$` before any Redis I/O
   - verifies `X-CSRF-Token` header with constant-time `timingSafeEqual`
-  - refreshes the session TTL on every successful request (7-day **sliding window**)
+  - rotates CSRF token automatically every hour; new token returned in `X-CSRF-Token` response header
+  - refreshes the session TTL on every successful request (1-hour **sliding window**; hard 7-day absolute cap enforced via `createdAt`)
   - proxies auth tasks to the Auth service over TCP
 - **Protocol Translation**: Translates incoming HTTP/REST requests into internal TCP microservice messages using `@nestjs/microservices`.
 - **Centralized Logging**: Implements enterprise-grade JSON logging (`nestjs-pino`) to trace the ingress traffic safely.
